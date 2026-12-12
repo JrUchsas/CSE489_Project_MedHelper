@@ -1,0 +1,39 @@
+Project Name: Med Help
+
+Features:
+1. Medication Reminders & Alarms
+2. Family Profiles
+3. Generic vs. Brand Name Finder
+4. Low Stock & Refill Reminders
+5. Emergency Lock Screen notification 
+6. Quick Log History
+7. Doctor & Appointment Tracker
+8. Nearby Pharmacy Locator
+9. Nearby Pharmacy Locator
+
+Details of features:
+Medication Reminders & Alarms: Set reliable alarms for complex medication schedules to ensure you never miss a dose.
+
+
+Family Profiles: Manage the medication schedules and history for your entire family (e.g., children, parents) under one account.
+
+
+Generic vs. Brand Name Finder: Easily search for a brand-name medicine to find its generic name and alternative options available in Bangladesh.
+
+
+Low Stock & Refill Reminders: Track the number of pills remaining and receive timely alerts when it's time to refill your prescription.
+
+
+Emergency Lock Screen Notification: Display vital medical information and emergency contacts on your phone's lock screen for first responders in an emergency.
+
+
+Quick Log History: View a clear and simple history of all your doses, with options to quickly log whether a medicine was taken or skipped.
+
+
+Doctor & Appointment Tracker: Save your doctors' contact information and specialization. Set reminders for upcoming appointments so you never miss a follow-up.
+
+
+Nearby Pharmacy Locator: Use your phone's GPS to find the closest pharmacies, with information on which ones are open 24/7 in your area.
+
+
+Prescription Photo Storage: Take a picture of your physical prescription and save it securely in the app. This makes it easy to reference when buying medicine or during a doctor's visit 
