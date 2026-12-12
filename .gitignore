@@ -1,17 +1,72 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Files for the ART/Dalvik VM
+*.class
+
+# Generated / build directories
+build/
+**/build/
 /captures
-.externalNativeBuild
-.cxx
-local.properties
-backend/node_modules/
+bin/
+gen/
+out/
+
+# Gradle & Kotlin
+.gradle/
+**/.gradle/
+build-cache/
 .kotlin/
+
+# Native build
+.externalNativeBuild/
+.cxx/
+
+# Local configuration & secrets
+local.properties
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+
+# Lint & test reports
+lint-results*.html
+lint-results*.xml
+coverage/
+.nyc_output/
+
+# IDE & editor files
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Node.js backend
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Logs & temporary files
+*.log
+*.tmp
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
