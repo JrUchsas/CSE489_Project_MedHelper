@@ -2,7 +2,6 @@ package com.example.medhelper.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,7 +13,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -28,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.medhelper.ui.components.MedHelperTopBar
-import com.example.medhelper.viewmodels.AuthViewModel
 import com.example.medhelper.viewmodels.MedicationViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -46,13 +43,9 @@ fun MoreScreen(
     navController: NavController,
     drawerState: DrawerState,
     scope: CoroutineScope,
-    authViewModel: AuthViewModel = hiltViewModel(),
     medicationViewModel: MedicationViewModel = hiltViewModel()
 ) {
     val medications by medicationViewModel.medications.collectAsState()
-    val darkPref by authViewModel.isDarkTheme.collectAsState()
-    val systemDark = isSystemInDarkTheme()
-    val isDark = darkPref ?: systemDark
     val lowCount = medications.count { it.stockCount <= 5 }
 
     val menuItems = listOf(
@@ -149,42 +142,6 @@ fun MoreScreen(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Dark Mode",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Dark Mode", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = if (isDark) "Dark clinical theme active" else "Light clinical theme active",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = isDark,
-                            onCheckedChange = { authViewModel.setDarkTheme(it) }
                         )
                     }
                 }

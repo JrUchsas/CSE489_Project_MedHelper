@@ -3,6 +3,7 @@ package com.example.medhelper
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
@@ -332,6 +333,10 @@ fun MedHelperApp(authViewModel: AuthViewModel) {
                     composable("prescriptions") {
                         PrescriptionsScreen(navController = navController)
                     }
+                }
+
+                BackHandler(enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open) {
+                    scope.launch { drawerState.close() }
                 }
             }
         }
