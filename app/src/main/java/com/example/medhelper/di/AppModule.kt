@@ -64,7 +64,7 @@ object AppModule {
     @Singleton
     fun provideApiService(): ApiService {
         return Retrofit.Builder()
-            .baseUrl("http://192.168.0.120:5000/") // Local machine LAN IP for physical device
+            .baseUrl("https://medhelper-virid.vercel.app/")
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ApiService::class.java)
