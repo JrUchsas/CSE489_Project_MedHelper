@@ -9,6 +9,9 @@ interface MedicationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMedication(medication: Medication): Long
 
+    @Update
+    suspend fun updateMedication(medication: Medication)
+
     @Query("SELECT * FROM medications")
     fun getAllMedications(): Flow<List<Medication>>
 

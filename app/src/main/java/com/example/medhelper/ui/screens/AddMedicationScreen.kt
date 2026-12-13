@@ -2,47 +2,76 @@ package com.example.medhelper.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.medhelper.data.local.Medication
 import com.example.medhelper.ui.components.MedHelperTopBar
-import com.example.medhelper.viewmodels.AuthViewModel
 import com.example.medhelper.viewmodels.FamilyViewModel
 import com.example.medhelper.viewmodels.MedicationViewModel
 import kotlinx.coroutines.CoroutineScope
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun formatTime12h(hour24: Int, minute: Int): String {
+    val amPm = if (hour24 < 12) "AM" else "PM"
+    val hour12 = when {
+        hour24 == 0 -> 12
+        hour24 > 12 -> hour24 - 12
+        else -> hour24
+    }
+    return String.format(Locale.getDefault(), "%d:%02d %s", hour12, minute, amPm)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddMedicationScreen(
     navController: NavController,
     drawerState: DrawerState,
     scope: CoroutineScope,
+    initialName: String = "",
+    initialDosage: String = "",
     medicationViewModel: MedicationViewModel = hiltViewModel(),
-    familyViewModel: FamilyViewModel = hiltViewModel(),
-    authViewModel: AuthViewModel = hiltViewModel()
+    familyViewModel: FamilyViewModel = hiltViewModel()
 ) {
-    var name by remember { mutableStateOf("") }
-    var dosage by remember { mutableStateOf("") }
-    var schedule by remember { mutableStateOf("8:00 AM Daily") }
-    var stockCount by remember { mutableStateOf("14") }
-    val familyMembers by familyViewModel.familyMembers.collectAsState()
-    var selectedFamilyMember by remember { mutableStateOf<Int?>(null) }
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var dosage by remember(initialDosage) { mutableStateOf(initialDosage) }
+    var selectedHour by remember { mutableIntStateOf(8) }
+    var selectedMinute by remember { mutableIntStateOf(0) }
+    var selectedFrequency by remember { mutableStateOf("Daily") }
+    var schedule by remember { mutableStateOf("${formatTime12h(8, 0)} Daily") }
+    var stockCount by remember { mutableStateOf("") }
+    var showTimePicker by remember { mutableStateOf(false) }
 
-    val schedulePresets = listOf("8:00 AM Daily", "9:00 PM Night", "Twice Daily", "Every 8 Hours")
+    val familyMembers by familyViewModel.familyMembers.collectAsState()
+    val medError by medicationViewModel.error.collectAsState()
+    var selectedFamilyMember by remember { mutableStateOf<Int?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val frequencies = listOf("Daily", "Twice Daily", "Every 8 Hours", "Weekly")
+    val dosagePresets = listOf("1 tablet", "1 capsule", "5 ml", "2 drops")
+
+    LaunchedEffect(medError) {
+        medError?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            medicationViewModel.clearError()
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             MedHelperTopBar(
                 title = "Add Medication",
@@ -73,7 +102,7 @@ fun AddMedicationScreen(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Medication Name") },
-                        placeholder = { Text("e.g., Napa 500mg or Amoxicillin") },
+                        placeholder = { Text("Enter medicine name") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -83,27 +112,65 @@ fun AddMedicationScreen(
                         value = dosage,
                         onValueChange = { dosage = it },
                         label = { Text("Dosage") },
-                        placeholder = { Text("e.g., 1 tablet after meal") },
+                        placeholder = { Text("e.g., 500mg • 1 tablet") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
-                        value = schedule,
-                        onValueChange = { schedule = it },
-                        label = { Text("Schedule & Alarm Time") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(schedulePresets) { preset ->
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        dosagePresets.forEach { preset ->
                             FilterChip(
-                                selected = schedule == preset,
-                                onClick = { schedule = preset },
+                                selected = dosage == preset,
+                                onClick = { dosage = preset },
                                 label = { Text(preset) }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = schedule,
+                            onValueChange = { schedule = it },
+                            label = { Text("Schedule & Alarm Time") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilledTonalButton(
+                            onClick = { showTimePicker = true },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DateRange,
+                                contentDescription = "Pick Alarm Time",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Time", maxLines = 1)
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        frequencies.forEach { freq ->
+                            FilterChip(
+                                selected = selectedFrequency == freq,
+                                onClick = {
+                                    selectedFrequency = freq
+                                    schedule = "${formatTime12h(selectedHour, selectedMinute)} $freq"
+                                },
+                                label = { Text(freq) }
                             )
                         }
                     }
@@ -112,6 +179,7 @@ fun AddMedicationScreen(
                         value = stockCount,
                         onValueChange = { stockCount = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Total Pill Count") },
+                        placeholder = { Text("Number of pills in stock") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -163,23 +231,25 @@ fun AddMedicationScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
+                    val parsedStock = stockCount.toIntOrNull()
                     Button(
                         onClick = {
-                            if (name.isNotBlank()) {
+                            if (name.isNotBlank() && parsedStock != null) {
                                 val selectedMember = familyMembers.find { it.id == selectedFamilyMember }
                                 val newMedication = Medication(
                                     name = name.trim(),
-                                    dosage = dosage.ifBlank { "1 tablet" },
-                                    schedule = schedule.ifBlank { "Daily" },
-                                    stockCount = stockCount.toIntOrNull() ?: 0,
+                                    dosage = dosage.trim().ifBlank { "1 tablet" },
+                                    schedule = schedule.trim().ifBlank { "Daily" },
+                                    stockCount = parsedStock,
                                     familyMemberId = selectedFamilyMember,
                                     familyMemberRemoteId = selectedMember?.remoteId
                                 )
-                                medicationViewModel.addMedication(newMedication)
-                                navController.popBackStack()
+                                medicationViewModel.addMedication(newMedication) {
+                                    navController.popBackStack()
+                                }
                             }
                         },
-                        enabled = name.isNotBlank(),
+                        enabled = name.isNotBlank() && parsedStock != null,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -190,5 +260,35 @@ fun AddMedicationScreen(
                 }
             }
         }
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = selectedHour,
+            initialMinute = selectedMinute,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Pick Alarm Time", fontWeight = FontWeight.Bold) },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = timePickerState)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedHour = timePickerState.hour
+                        selectedMinute = timePickerState.minute
+                        schedule = "${formatTime12h(selectedHour, selectedMinute)} $selectedFrequency"
+                        showTimePicker = false
+                    }
+                ) { Text("Set Time") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+            }
+        )
     }
 }

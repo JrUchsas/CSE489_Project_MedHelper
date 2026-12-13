@@ -7,13 +7,13 @@ MedHelper ("Med Help") is a Kotlin / Jetpack Compose Android medication manageme
 ## Key Features
 
 * **Authentication:** Account registration, sign-in, and session lookup backed by JWT and `bcryptjs`.
-* **Medication Dashboard & Reminders:** Schedule medication alarms and notifications, log taken/skipped doses, and quickly add medications via the floating action button.
+* **Medication Dashboard & Reminders:** Schedule exact medication alarms and notifications (`SCHEDULE_EXACT_ALARM`), search and filter reminders by family profile, log taken/skipped doses, and quickly add medications via the floating action button (with light/dark mode toggle in the top bar).
 * **Family Profiles:** Manage family members and track medications per profile.
 * **Low Stock & Refill Alerts:** Track remaining doses with visual stock progress bars, configurable low-stock thresholds, and customizable default refill amounts.
 * **Doctor & Appointment Tracker:** Manage saved doctors and upcoming appointments on-device.
 * **Prescription Storage:** Store and view prescription records and photos locally.
-* **Generic vs. Brand Name Finder:** Look up and compare brand and generic medication names.
-* **Nearby Pharmacies:** Locate pharmacies from the app's More menu.
+* **Generic vs. Brand Name Finder:** Fast, local-first MedEx-style lookup combining an indexed DGDA Bangladesh catalog (`bd_catalog.json.gz` streamed with Gson `JsonReader`), optional Cloud MongoDB catalog routes, and concurrent live OpenFDA + NIH RxNorm + NIH RxTerms enrichment. Tap any generic to view clinical monographs and all matching brands, or tap **Add to My Meds** to pre-fill the medication form.
+* **Nearby Pharmacies (OpenStreetMap + External GPS Maps):** Interactive embedded OpenStreetMap Leaflet map bundled locally (`app/src/main/assets/leaflet/` with Carto tile fallback) showing your live GPS location, nearby pharmacy markers fetched in parallel from OpenStreetMap Nominatim & Photon (with Overpass JSON fallback), `24/7 Only` and radius (`1.5 km` / `3 km` / `5 km`) filters, synchronized card-to-pin selection (`Spot on Map`), and external Google Maps navigation options (`Nearest`, `24/7 Maps`, `Directions`).
 * **Quick Log History:** Review historical medication adherence (`taken` / `skipped` logs).
 * **Emergency Medical Info:** Store critical emergency details (allergies, blood type, emergency contacts, etc.) in local preferences.
 * **App Settings & Accessibility:** Configure Appearance (Light/Dark theme), Reminders & Alarms (toggle & test notification), Stock & Refill Alerts (threshold & default refill count), Reduced Motion, Data & Sync, and About info.
@@ -26,14 +26,14 @@ The app uses a 4-tab bottom navigation bar alongside a side navigation drawer (`
 
 * **Authentication Routes:** `login`, `register`
 * **Bottom Navigation (4 Tabs):**
-  * **Dashboard (`dashboard`):** Upcoming medication reminders, dose logging, and `Add Med` (`add_medication`) action.
+  * **Dashboard (`dashboard`):** Adherence summary, search/profile filters, upcoming medication reminders, dose logging, and floating `+` (`add_medication?name=...&dosage=...`) action.
   * **Family (`family`):** Manage family profiles and add members.
   * **Doctors (`doctors`):** Track doctors and appointments.
   * **More (`more`):** Hub for additional tools:
     * **Generic Finder (`generic_finder`)**
     * **Low Stock Reminders (`low_stock_reminder`)**
     * **Nearby Pharmacies (`nearby_pharmacies`)**
-    * **My Prescriptions (`prescriptions`)**
+    * **Prescriptions (`prescriptions`)**
     * **Log History (`log_history`)**
     * **Emergency Info (`emergency_info`)**
 * **Side Navigation Drawer:** `Profile` (`profile`), `Settings` (`settings`), `Emergency Info` (`emergency_info`), and `Logout`.
@@ -43,10 +43,11 @@ The app uses a 4-tab bottom navigation bar alongside a side navigation drawer (`
 ## Architecture & Tech Stack
 
 ### Android App (`app/`)
-* **Language & UI:** Kotlin, Jetpack Compose, Material 3, Navigation Compose (`2.7.7`)
+* **Language & UI:** Kotlin, Jetpack Compose, Material 3, Navigation Compose (`2.7.7`), M3 motion transitions
 * **Dependency Injection:** Hilt (`2.57.1`)
 * **Local Persistence:** Room (`2.7.0`, `MedHelperDatabase` v3) + Jetpack DataStore Preferences (`1.0.0`)
-* **Networking:** Retrofit (`2.9.0`) targeting `https://medhelper-virid.vercel.app/`
+* **Catalog & Maps Assets:** Local `bd_catalog.json.gz` (automatically decompressed to `bd_catalog.json` in APK assets) + bundled Leaflet (`app/src/main/assets/leaflet/`) for embedded OpenStreetMap rendering
+* **Networking:** Retrofit (`2.9.0`) / OkHttp targeting `https://medhelper-virid.vercel.app/`, plus OpenFDA, NIH RxNorm, NIH RxTerms, and OpenStreetMap APIs (Nominatim, Photon, Overpass)
 * **SDK Configuration:** `applicationId = "com.example.medhelper"`, `minSdk = 24`, `compileSdk = 36`, `targetSdk = 36`, JVM `17`
 
 ### Backend (`backend/`)
@@ -59,6 +60,7 @@ The app uses a 4-tab bottom navigation bar alongside a side navigation drawer (`
   * User authentication (`/api/auth`)
   * Medications (`/api/medications`, including `stockCount` updates)
   * Family members (`/api/family`)
+  * Medicine Catalog (`/api/catalog`, merging bundled `bd_catalog.json.gz` with dynamically updated `CatalogMedicine` MongoDB records)
 * **On-Device Persistence:**
   * **Room (`MedHelperDatabase` v3):** Cached `medications` and `family_members`, plus local `dose_logs`, `doctors`, `appointments`, and `prescriptions`
   * **DataStore (`user_prefs`):** JWT token, theme preference, reduced motion toggle, reminders enabled flag, low-stock threshold, default refill amount, and emergency card data (`EmergencyCardData`)
@@ -83,6 +85,11 @@ Base URL (production): `https://medhelper-virid.vercel.app/`
   * `POST /api/family` — Add a family member profile
   * `GET /api/family` — List family members
   * `DELETE /api/family/:id` — Remove a family member
+* **Medicine Catalog (`/api/catalog`):**
+  * `GET /api/catalog/search?q=...` — Search brands and generics across MongoDB and `bd_catalog.json.gz`
+  * `GET /api/catalog/generics?q=...` — Browse or filter generics index
+  * `GET /api/catalog/generic?name=...` — Fetch generic monograph and list all brands under that generic
+  * `POST /api/catalog/custom` — Authenticated endpoint to add or update newly released medicines in MongoDB
 
 ---
 
@@ -152,8 +159,12 @@ npm start
 ```text
 .
 ├── app/                     # Kotlin + Jetpack Compose Android application
+│   └── src/main/assets/     # Bundled bd_catalog.json.gz & local Leaflet map assets
 ├── backend/                 # Express + Mongoose REST API (Vercel-ready)
-│   ├── routes/              # auth, family, and medication routes
+│   ├── controllers/         # auth, catalog, family, and medication controllers
+│   ├── data/                # bd_catalog.json.gz server catalog bundle
+│   ├── models/              # User, Medication, FamilyMember, and CatalogMedicine schemas
+│   ├── routes/              # auth, catalog, family, and medication routes
 │   ├── server.js            # Express entrypoint & MongoDB connection
 │   └── .env.example         # Required environment variable keys
 ├── preview/                 # Static HTML interactive UI preview (index.html)

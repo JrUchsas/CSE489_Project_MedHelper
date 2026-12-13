@@ -6,6 +6,7 @@ import com.example.medhelper.data.local.Medication
 import com.example.medhelper.data.local.MedicationDao
 import com.example.medhelper.data.remote.ApiService
 import com.example.medhelper.data.remote.CreateMedicationRequest
+import com.example.medhelper.data.remote.UpdateMedicationRequest
 import com.example.medhelper.data.remote.UpdateMedicationStockRequest
 import com.example.medhelper.util.AlarmScheduler
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +77,36 @@ class MedicationRepository @Inject constructor(
     suspend fun refillMedicationStock(medicationId: Int, amount: Int = 10) {
         medicationDao.refillStockCount(medicationId, amount)
         syncStockToBackend(medicationId)
+    }
+
+    suspend fun updateMedication(medication: Medication) {
+        val familyRemoteId = medication.familyMemberId?.let {
+            familyMemberDao.getFamilyMemberById(it)?.remoteId
+        }
+        val updatedLocal = medication.copy(familyMemberRemoteId = familyRemoteId)
+        medicationDao.updateMedication(updatedLocal)
+
+        alarmScheduler.cancelAlarm(updatedLocal.id)
+        if (userPreferencesRepository.remindersEnabled.first()) {
+            alarmScheduler.scheduleAlarm(updatedLocal)
+        }
+
+        val remoteId = updatedLocal.remoteId ?: return
+        val token = userPreferencesRepository.authToken.first() ?: return
+        val response = apiService.updateMedication(
+            token,
+            remoteId,
+            UpdateMedicationRequest(
+                name = updatedLocal.name,
+                dosage = updatedLocal.dosage,
+                schedule = updatedLocal.schedule,
+                stockCount = updatedLocal.stockCount,
+                familyMemberId = familyRemoteId
+            )
+        )
+        if (response.code() == 401) {
+            userPreferencesRepository.clearAuthToken()
+        }
     }
 
     private suspend fun syncStockToBackend(medicationId: Int) {

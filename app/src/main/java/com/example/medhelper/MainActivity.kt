@@ -43,10 +43,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.medhelper.ui.components.LocalMotionConfig
 import com.example.medhelper.ui.components.M3AccelerateEasing
 import com.example.medhelper.ui.components.M3DecelerateEasing
@@ -297,8 +299,22 @@ fun MedHelperApp(authViewModel: AuthViewModel) {
                     composable("dashboard") {
                         DashboardScreen(navController = navController, drawerState = drawerState, scope = scope)
                     }
-                    composable("add_medication") {
-                        AddMedicationScreen(navController = navController, drawerState = drawerState, scope = scope)
+                    composable(
+                        route = "add_medication?name={name}&dosage={dosage}",
+                        arguments = listOf(
+                            navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("dosage") { type = NavType.StringType; defaultValue = "" }
+                        )
+                    ) { backStackEntry ->
+                        val initialName = backStackEntry.arguments?.getString("name").orEmpty()
+                        val initialDosage = backStackEntry.arguments?.getString("dosage").orEmpty()
+                        AddMedicationScreen(
+                            navController = navController,
+                            drawerState = drawerState,
+                            scope = scope,
+                            initialName = initialName,
+                            initialDosage = initialDosage
+                        )
                     }
                     composable("family") {
                         FamilyScreen(navController = navController, drawerState = drawerState, scope = scope)

@@ -52,7 +52,7 @@ fun MoreScreen(
     val menuItems = listOf(
         MoreMenuItem(
             title = "Generic vs. Brand Finder",
-            subtitle = "Search Bangladesh alternatives & generics",
+            subtitle = "Search live OpenFDA & RxTerms catalog",
             route = "generic_finder",
             icon = Icons.Default.Search,
             tint = MaterialTheme.colorScheme.primary

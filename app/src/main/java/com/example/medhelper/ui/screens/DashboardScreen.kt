@@ -20,11 +20,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,19 +40,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.example.medhelper.data.local.FamilyMember
 import com.example.medhelper.data.local.Medication
 import com.example.medhelper.ui.components.AdherenceHeroCard
 import com.example.medhelper.ui.components.EmptyStateCard
 import com.example.medhelper.ui.components.LocalMotionConfig
 import com.example.medhelper.ui.components.M3DecelerateEasing
 import com.example.medhelper.ui.components.MedHelperTopBar
+import com.example.medhelper.ui.components.SkeletonCardPlaceholder
 import com.example.medhelper.ui.components.StatusChip
 import com.example.medhelper.ui.components.StockProgressBar
 import com.example.medhelper.viewmodels.AuthViewModel
@@ -57,8 +60,11 @@ import com.example.medhelper.viewmodels.FamilyViewModel
 import com.example.medhelper.viewmodels.MedicationViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     navController: NavController,
@@ -69,18 +75,22 @@ fun DashboardScreen(
     familyViewModel: FamilyViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val motion = LocalMotionConfig.current
     val medications by medicationViewModel.medications.collectAsState()
     val familyMembers by familyViewModel.familyMembers.collectAsState()
     val dosesTakenToday by medicationViewModel.dosesTakenToday.collectAsState()
     val lowStockThreshold by medicationViewModel.lowStockThreshold.collectAsState()
     val defaultRefillAmount by medicationViewModel.defaultRefillAmount.collectAsState()
+    val isSyncing by medicationViewModel.isSyncing.collectAsState()
     val medError by medicationViewModel.error.collectAsState()
     val authToken by authViewModel.authToken.collectAsState()
     val darkPref by authViewModel.isDarkTheme.collectAsState()
     val isDark = darkPref ?: isSystemInDarkTheme()
 
     var selectedFilterId by remember { mutableStateOf<Int?>(null) }
-    var filterMode by remember { mutableStateOf("all") } // "all", "me", "member"
+    var filterMode by remember { mutableStateOf("all") }
+    var searchQuery by remember { mutableStateOf("") }
+    var editingMedication by remember { mutableStateOf<Medication?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -115,11 +125,18 @@ fun DashboardScreen(
         }
     }
 
-    val filteredMedications = remember(medications, filterMode, selectedFilterId) {
-        when (filterMode) {
+    val filteredMedications = remember(medications, filterMode, selectedFilterId, searchQuery) {
+        val byProfile = when (filterMode) {
             "me" -> medications.filter { it.familyMemberId == null }
             "member" -> medications.filter { it.familyMemberId == selectedFilterId }
             else -> medications
+        }
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) byProfile
+        else byProfile.filter {
+            it.name.lowercase().contains(q) ||
+                it.dosage.lowercase().contains(q) ||
+                it.schedule.lowercase().contains(q)
         }
     }
 
@@ -182,21 +199,21 @@ fun DashboardScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
                 onClick = { navController.navigate("add_medication") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Add Med") }
-            )
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add Medication")
+            }
         }
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -204,6 +221,27 @@ fun DashboardScreen(
                     takenCount = dosesTakenToday,
                     totalCount = medications.size
                 )
+            }
+
+            if (medications.isNotEmpty()) {
+                item {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search medications or schedule...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             item {
@@ -266,18 +304,22 @@ fun DashboardScreen(
                 }
             }
 
-            if (filteredMedications.isEmpty()) {
+            if (isSyncing && medications.isEmpty()) {
+                items(3) {
+                    SkeletonCardPlaceholder(height = 112.dp)
+                }
+            } else if (filteredMedications.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        title = "No medications scheduled",
-                        description = "Tap '+ Add Med' below to schedule your first reminder and stock counter.",
+                        title = if (searchQuery.isNotBlank()) "No matching medications" else "No medications scheduled",
+                        description = if (searchQuery.isNotBlank()) "Try clearing the search query or switching profile filters."
+                        else "Tap the + button to schedule your first reminder and stock counter.",
                         icon = Icons.Default.Notifications
                     )
                 }
             } else {
                 items(filteredMedications, key = { it.id }) { medication ->
                     val assignee = familyMembers.find { it.id == medication.familyMemberId }?.name ?: "Me"
-                    val motion = LocalMotionConfig.current
                     AnimatedVisibility(
                         visible = true,
                         enter = if (motion.reducedMotion) fadeIn(tween(160))
@@ -287,7 +329,8 @@ fun DashboardScreen(
                             medication = medication,
                             assigneeLabel = assignee,
                             lowStockThreshold = lowStockThreshold,
-                            defaultRefillAmount = defaultRefillAmount,
+                            refillAmount = defaultRefillAmount,
+                            onCardClick = { editingMedication = medication },
                             onTakeDose = {
                                 medicationViewModel.takeDose(medication, assignee)
                                 scope.launch {
@@ -315,6 +358,151 @@ fun DashboardScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    // Pattern 5: Edit Medication ModalBottomSheet
+    editingMedication?.let { med ->
+        EditMedicationSheet(
+            medication = med,
+            familyMembers = familyMembers,
+            onDismiss = { editingMedication = null },
+            onSave = { updated ->
+                medicationViewModel.updateMedication(updated) {
+                    editingMedication = null
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Updated ${updated.name}")
+                    }
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditMedicationSheet(
+    medication: Medication,
+    familyMembers: List<FamilyMember>,
+    onDismiss: () -> Unit,
+    onSave: (Medication) -> Unit
+) {
+    var name by remember(medication) { mutableStateOf(medication.name) }
+    var dosage by remember(medication) { mutableStateOf(medication.dosage) }
+    var schedule by remember(medication) { mutableStateOf(medication.schedule) }
+    var stockText by remember(medication) { mutableStateOf(medication.stockCount.toString()) }
+    var selectedFamilyId by remember(medication) { mutableStateOf(medication.familyMemberId) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Edit Medication", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Medication Name") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = dosage,
+                onValueChange = { dosage = it },
+                label = { Text("Dosage") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = schedule,
+                onValueChange = { schedule = it },
+                label = { Text("Schedule & Alarm Time") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = stockText,
+                onValueChange = { stockText = it.filter { ch -> ch.isDigit() } },
+                label = { Text("Pill Stock Count") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (familyMembers.isNotEmpty()) {
+                var expanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = !expanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = familyMembers.find { it.id == selectedFamilyId }?.name ?: "Me (Primary Profile)",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Assign to Profile") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Me (Primary Profile)") },
+                            onClick = {
+                                selectedFamilyId = null
+                                expanded = false
+                            }
+                        )
+                        familyMembers.forEach { member ->
+                            DropdownMenuItem(
+                                text = { Text("${member.name} (${member.relationship})") },
+                                onClick = {
+                                    selectedFamilyId = member.id
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            val parsedStock = stockText.toIntOrNull()
+            Button(
+                onClick = {
+                    if (name.isNotBlank() && parsedStock != null) {
+                        onSave(
+                            medication.copy(
+                                name = name.trim(),
+                                dosage = dosage.trim().ifBlank { "1 tablet" },
+                                schedule = schedule.trim().ifBlank { "Daily" },
+                                stockCount = parsedStock,
+                                familyMemberId = selectedFamilyId
+                            )
+                        )
+                    }
+                },
+                enabled = name.isNotBlank() && parsedStock != null,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text("Save Changes")
             }
         }
     }
@@ -364,7 +552,8 @@ fun MedicationItem(
     medication: Medication,
     assigneeLabel: String = "Me",
     lowStockThreshold: Int = 5,
-    defaultRefillAmount: Int = 10,
+    refillAmount: Int = 10,
+    onCardClick: () -> Unit,
     onTakeDose: () -> Unit,
     onSkipDose: () -> Unit,
     onRefill: () -> Unit,
@@ -373,6 +562,7 @@ fun MedicationItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onCardClick)
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -448,10 +638,7 @@ fun MedicationItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            StockProgressBar(
-                stockCount = medication.stockCount,
-                lowStockThreshold = lowStockThreshold
-            )
+            StockProgressBar(stockCount = medication.stockCount)
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -484,7 +671,7 @@ fun MedicationItem(
                         onClick = onRefill,
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("+$defaultRefillAmount", color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        Text("+$refillAmount", color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     }
                 }
             }

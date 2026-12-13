@@ -1,5 +1,6 @@
 package com.example.medhelper.viewmodels
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.medhelper.data.UserPreferencesRepository
@@ -8,7 +9,9 @@ import com.example.medhelper.data.local.DoseLogDao
 import com.example.medhelper.data.local.Medication
 import com.example.medhelper.repository.FamilyRepository
 import com.example.medhelper.repository.MedicationRepository
+import com.example.medhelper.util.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -18,6 +21,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MedicationViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val medicationRepository: MedicationRepository,
     private val familyRepository: FamilyRepository,
     private val doseLogDao: DoseLogDao,
@@ -41,6 +45,9 @@ class MedicationViewModel @Inject constructor(
 
     private val _defaultRefillAmount = MutableStateFlow(10)
     val defaultRefillAmount: StateFlow<Int> = _defaultRefillAmount
+
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
@@ -78,6 +85,10 @@ class MedicationViewModel @Inject constructor(
         }
     }
 
+    fun clearError() {
+        _error.value = null
+    }
+
     fun setRemindersEnabled(enabled: Boolean) {
         viewModelScope.launch {
             medicationRepository.setRemindersEnabled(enabled)
@@ -86,27 +97,35 @@ class MedicationViewModel @Inject constructor(
 
     fun setLowStockThreshold(threshold: Int) {
         viewModelScope.launch {
-            userPreferencesRepository.setLowStockThreshold(threshold)
+            userPreferencesRepository.setLowStockThreshold(threshold.coerceIn(1, 30))
         }
     }
 
     fun setDefaultRefillAmount(amount: Int) {
         viewModelScope.launch {
-            userPreferencesRepository.setDefaultRefillAmount(amount)
+            userPreferencesRepository.setDefaultRefillAmount(amount.coerceIn(1, 100))
         }
     }
 
-    fun clearError() {
-        _error.value = null
-    }
-
-    fun addMedication(medication: Medication) {
+    fun addMedication(medication: Medication, onSuccess: (() -> Unit)? = null) {
         viewModelScope.launch {
             try {
                 val token = userPreferencesRepository.authToken.first()
                 token?.let {
                     medicationRepository.addMedication(it, medication)
+                    onSuccess?.invoke()
                 }
+            } catch (e: Exception) {
+                _error.value = mapError(e)
+            }
+        }
+    }
+
+    fun updateMedication(medication: Medication, onSuccess: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            try {
+                medicationRepository.updateMedication(medication)
+                onSuccess?.invoke()
             } catch (e: Exception) {
                 _error.value = mapError(e)
             }
@@ -125,6 +144,10 @@ class MedicationViewModel @Inject constructor(
                         status = "Taken"
                     )
                 )
+                val updatedStock = (medication.stockCount - 1).coerceAtLeast(0)
+                if (updatedStock <= _lowStockThreshold.value) {
+                    NotificationHelper.showLowStockAlert(context, medication.id, medication.name, updatedStock)
+                }
             } catch (e: Exception) {
                 _error.value = mapError(e)
             }
@@ -154,7 +177,7 @@ class MedicationViewModel @Inject constructor(
         }
     }
 
-    fun refillMedicationStock(medicationId: Int, amount: Int = 10) {
+    fun refillMedicationStock(medicationId: Int, amount: Int = _defaultRefillAmount.value) {
         viewModelScope.launch {
             try {
                 medicationRepository.refillMedicationStock(medicationId, amount)
@@ -176,6 +199,7 @@ class MedicationViewModel @Inject constructor(
 
     fun fetchMedications() {
         viewModelScope.launch {
+            _isSyncing.value = true
             try {
                 val token = userPreferencesRepository.authToken.first()
                 token?.let {
@@ -185,6 +209,7 @@ class MedicationViewModel @Inject constructor(
             } catch (e: Exception) {
                 _error.value = mapError(e)
             }
+            _isSyncing.value = false
         }
     }
 

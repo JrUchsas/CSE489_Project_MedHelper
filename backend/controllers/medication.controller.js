@@ -54,7 +54,7 @@ exports.getMedications = async (req, res) => {
 // @desc    Update a medication (e.g., decrement stock)
 // @access  Private
 exports.updateMedication = async (req, res) => {
-    const { stockCount } = req.body;
+    const { name, dosage, schedule, stockCount, familyMemberId } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         return res.status(400).json({ msg: 'Invalid medication id' });
@@ -72,9 +72,24 @@ exports.updateMedication = async (req, res) => {
             return res.status(401).json({ msg: 'Not authorized' });
         }
 
+        const updates = {};
+        if (name !== undefined) updates.name = name;
+        if (dosage !== undefined) updates.dosage = dosage;
+        if (schedule !== undefined) updates.schedule = schedule;
+        if (stockCount !== undefined) updates.stockCount = stockCount;
+        if (familyMemberId !== undefined) {
+            if (familyMemberId === null || familyMemberId === '') {
+                updates.familyMemberId = null;
+            } else if (mongoose.Types.ObjectId.isValid(familyMemberId)) {
+                updates.familyMemberId = familyMemberId;
+            } else {
+                return res.status(400).json({ msg: 'Invalid familyMemberId format' });
+            }
+        }
+
         medication = await Medication.findByIdAndUpdate(
             req.params.id,
-            { $set: { stockCount } },
+            { $set: updates },
             { new: true }
         );
 

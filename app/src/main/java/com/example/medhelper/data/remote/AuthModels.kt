@@ -40,6 +40,14 @@ data class UpdateMedicationStockRequest(
     val stockCount: Int
 )
 
+data class UpdateMedicationRequest(
+    val name: String,
+    val dosage: String,
+    val schedule: String,
+    val stockCount: Int,
+    val familyMemberId: String? = null
+)
+
 data class MedicationDto(
     @SerializedName("_id") val remoteId: String,
     val name: String,

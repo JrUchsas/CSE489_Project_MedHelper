@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const authRoutes = require('./routes/auth.routes');
 const medicationRoutes = require('./routes/medication.routes');
 const familyRoutes = require('./routes/family.routes');
+const catalogRoutes = require('./routes/catalog.routes');
 
 // Fallback to public IPv4 DNS if Node's c-ares resolver has only loopback DNS (breaks mongodb+srv lookups)
 if (dns.getServers().every((server) => server === '127.0.0.1' || server === '::1')) {
@@ -51,6 +52,7 @@ app.use(async (req, res, next) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/medications', medicationRoutes);
 app.use('/api/family', familyRoutes);
+app.use('/api/catalog', catalogRoutes);
 
 app.get('/', (req, res) => {
     res.send('MedHelper Backend API');

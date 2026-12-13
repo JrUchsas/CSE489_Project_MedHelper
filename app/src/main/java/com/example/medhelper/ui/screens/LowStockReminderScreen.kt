@@ -17,9 +17,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.medhelper.ui.components.EmptyStateCard
 import com.example.medhelper.ui.components.MedHelperTopBar
-import com.example.medhelper.ui.components.StatusChip
 import com.example.medhelper.ui.components.StockProgressBar
-import com.example.medhelper.viewmodels.AuthViewModel
 import com.example.medhelper.viewmodels.FamilyViewModel
 import com.example.medhelper.viewmodels.MedicationViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -31,15 +29,14 @@ fun LowStockReminderScreen(
     drawerState: DrawerState,
     scope: CoroutineScope,
     medicationViewModel: MedicationViewModel = hiltViewModel(),
-    familyViewModel: FamilyViewModel = hiltViewModel(),
-    authViewModel: AuthViewModel = hiltViewModel()
+    familyViewModel: FamilyViewModel = hiltViewModel()
 ) {
     val medications by medicationViewModel.medications.collectAsState()
     val familyMembers by familyViewModel.familyMembers.collectAsState()
-    val lowStockThreshold by medicationViewModel.lowStockThreshold.collectAsState()
-    val defaultRefillAmount by medicationViewModel.defaultRefillAmount.collectAsState()
-    val lowStockMeds = remember(medications, lowStockThreshold) {
-        medications.filter { it.stockCount <= lowStockThreshold }
+    val threshold by medicationViewModel.lowStockThreshold.collectAsState()
+    val refillAmount by medicationViewModel.defaultRefillAmount.collectAsState()
+    val lowStockMeds = remember(medications, threshold) {
+        medications.filter { it.stockCount <= threshold }
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -49,7 +46,7 @@ fun LowStockReminderScreen(
         topBar = {
             MedHelperTopBar(
                 title = "Low Stock Alerts",
-                subtitle = "Medications needing refill soon",
+                subtitle = "Medications at $threshold pills or below",
                 showBack = true,
                 onBackClick = { navController.popBackStack() }
             )
@@ -66,7 +63,7 @@ fun LowStockReminderScreen(
                 item {
                     EmptyStateCard(
                         title = "All medications are well-stocked",
-                        description = "No prescriptions currently need a refill. We'll alert you when stock drops to $lowStockThreshold pills or below.",
+                        description = "No prescriptions currently need a refill. We'll alert you when stock drops to $threshold pills or below.",
                         icon = Icons.Default.Check
                     )
                 }
@@ -111,22 +108,19 @@ fun LowStockReminderScreen(
                                 }
                                 Button(
                                     onClick = {
-                                        medicationViewModel.refillMedicationStock(med.id, defaultRefillAmount)
+                                        medicationViewModel.refillMedicationStock(med.id, refillAmount)
                                         scope.launch {
-                                            snackbarHostState.showSnackbar("Added +$defaultRefillAmount pills to ${med.name}")
+                                            snackbarHostState.showSnackbar("Added +$refillAmount pills to ${med.name}")
                                         }
                                     },
                                     shape = RoundedCornerShape(12.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
-                                    Text("+$defaultRefillAmount Refill", maxLines = 1)
+                                    Text("+$refillAmount Refill", maxLines = 1)
                                 }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
-                            StockProgressBar(
-                                stockCount = med.stockCount,
-                                lowStockThreshold = lowStockThreshold
-                            )
+                            StockProgressBar(stockCount = med.stockCount)
                         }
                     }
                 }

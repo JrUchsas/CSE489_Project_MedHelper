@@ -62,6 +62,23 @@ fun DoctorsScreen(
                 subtitle = "Swipe tabs or tap to switch",
                 onMenuClick = { scope.launch { drawerState.open() } }
             )
+        },
+        floatingActionButton = {
+            val isAppointmentsTab = pagerState.currentPage == 0
+            ExtendedFloatingActionButton(
+                onClick = {
+                    if (isAppointmentsTab) {
+                        showBookAppointmentSheet = true
+                    } else {
+                        showAddDoctorSheet = true
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(16.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text(if (isAppointmentsTab) "Book" else "Doctor") }
+            )
         }
     ) { paddingValues ->
         Column(
@@ -96,40 +113,21 @@ fun DoctorsScreen(
                 if (page == 0) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Upcoming Visits",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Button(
-                                    onClick = { showBookAppointmentSheet = true },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Book", maxLines = 1)
-                                }
-                            }
+                            Text(
+                                text = "Upcoming Visits",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         if (appointments.isEmpty()) {
                             item {
                                 EmptyStateCard(
                                     title = "No appointments booked",
-                                    description = "Tap '+ Book' above to save your next doctor visit.",
+                                    description = "Tap '+ Book' below to save your next doctor visit.",
                                     icon = Icons.Default.DateRange
                                 )
                             }
@@ -185,40 +183,21 @@ fun DoctorsScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Saved Physicians",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Button(
-                                    onClick = { showAddDoctorSheet = true },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Doctor", maxLines = 1)
-                                }
-                            }
+                            Text(
+                                text = "Saved Physicians",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         if (doctors.isEmpty()) {
                             item {
                                 EmptyStateCard(
                                     title = "No doctors saved yet",
-                                    description = "Tap '+ Doctor' above to save your physician's contact details.",
+                                    description = "Tap '+ Doctor' below to save your physician's contact details.",
                                     icon = Icons.Default.Person
                                 )
                             }

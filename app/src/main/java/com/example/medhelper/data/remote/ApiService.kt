@@ -36,6 +36,13 @@ interface ApiService {
         @Body request: UpdateMedicationStockRequest
     ): Response<MedicationDto>
 
+    @PUT("api/medications/{id}")
+    suspend fun updateMedication(
+        @Header("x-auth-token") token: String,
+        @Path("id") id: String,
+        @Body request: UpdateMedicationRequest
+    ): Response<MedicationDto>
+
     @DELETE("api/medications/{id}")
     suspend fun deleteMedication(
         @Header("x-auth-token") token: String,

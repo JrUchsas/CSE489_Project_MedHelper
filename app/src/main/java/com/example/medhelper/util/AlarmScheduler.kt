@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import com.example.medhelper.data.local.Medication
 import java.util.Calendar
 import java.util.regex.Pattern
@@ -41,6 +42,32 @@ class AlarmScheduler(private val context: Context) {
         )
     }
 
+    fun snoozeAlarm(medicationId: Int, name: String, dosage: String, delayMinutes: Int = 10) {
+        if (medicationId <= 0) return
+        val triggerAt = System.currentTimeMillis() + delayMinutes * 60_000L
+
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_ALARM_TRIGGER
+            putExtra("MEDICATION_ID", medicationId)
+            putExtra("MEDICATION_NAME", name)
+            putExtra("MEDICATION_DOSAGE", dosage)
+            data = Uri.parse("medhelper://snooze/$medicationId")
+        }
+
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            8000 + medicationId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        } else {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        }
+    }
+
     fun cancelAlarm(medicationId: Int) {
         if (medicationId <= 0) return
         val intent = Intent(context, AlarmReceiver::class.java).apply {
@@ -54,6 +81,18 @@ class AlarmScheduler(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.cancel(pendingIntent)
+
+        val snoozeIntent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_ALARM_TRIGGER
+            data = Uri.parse("medhelper://snooze/$medicationId")
+        }
+        val snoozePending = PendingIntent.getBroadcast(
+            context,
+            8000 + medicationId,
+            snoozeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(snoozePending)
     }
 
     private fun parseSchedule(schedule: String): Pair<Long, Long> {
@@ -90,11 +129,10 @@ class AlarmScheduler(private val context: Context) {
                 calendar.add(Calendar.DAY_OF_MONTH, 1)
             }
         } else {
-            // Presets without explicit clock time (e.g. "Twice Daily", "Every 8 Hours")
             calendar.set(Calendar.HOUR_OF_DAY, 8)
             calendar.set(Calendar.MINUTE, 0)
             if (calendar.before(now)) {
-                calendar.add(Calendar.MILLISECOND, intervalMillis.toInt())
+                calendar.timeInMillis += intervalMillis
             }
         }
 
