@@ -78,4 +78,20 @@ object NotificationHelper {
 
         manager.notify(EMERGENCY_NOTIFICATION_ID, builder.build())
     }
+
+    fun showTestReminder(context: Context): Boolean {
+        ensureChannels(context)
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return false
+
+        val builder = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Med Help Test Reminder")
+            .setContentText("Medication reminder notifications are working properly.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+
+        manager.notify(9002, builder.build())
+        return true
+    }
 }

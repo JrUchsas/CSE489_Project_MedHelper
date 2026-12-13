@@ -36,7 +36,11 @@ fun LowStockReminderScreen(
 ) {
     val medications by medicationViewModel.medications.collectAsState()
     val familyMembers by familyViewModel.familyMembers.collectAsState()
-    val lowStockMeds = remember(medications) { medications.filter { it.stockCount <= 5 } }
+    val lowStockThreshold by medicationViewModel.lowStockThreshold.collectAsState()
+    val defaultRefillAmount by medicationViewModel.defaultRefillAmount.collectAsState()
+    val lowStockMeds = remember(medications, lowStockThreshold) {
+        medications.filter { it.stockCount <= lowStockThreshold }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
@@ -62,7 +66,7 @@ fun LowStockReminderScreen(
                 item {
                     EmptyStateCard(
                         title = "All medications are well-stocked",
-                        description = "No prescriptions currently need a refill. We'll alert you when stock drops to 5 pills or below.",
+                        description = "No prescriptions currently need a refill. We'll alert you when stock drops to $lowStockThreshold pills or below.",
                         icon = Icons.Default.Check
                     )
                 }
@@ -107,19 +111,22 @@ fun LowStockReminderScreen(
                                 }
                                 Button(
                                     onClick = {
-                                        medicationViewModel.refillMedicationStock(med.id, 10)
+                                        medicationViewModel.refillMedicationStock(med.id, defaultRefillAmount)
                                         scope.launch {
-                                            snackbarHostState.showSnackbar("Added +10 pills to ${med.name}")
+                                            snackbarHostState.showSnackbar("Added +$defaultRefillAmount pills to ${med.name}")
                                         }
                                     },
                                     shape = RoundedCornerShape(12.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
-                                    Text("+10 Refill", maxLines = 1)
+                                    Text("+$defaultRefillAmount Refill", maxLines = 1)
                                 }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
-                            StockProgressBar(stockCount = med.stockCount)
+                            StockProgressBar(
+                                stockCount = med.stockCount,
+                                lowStockThreshold = lowStockThreshold
+                            )
                         }
                     }
                 }

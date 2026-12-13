@@ -91,23 +91,17 @@ fun PrescriptionsScreen(
                             title = "Prescriptions",
                             subtitle = "Saved prescription records & photos",
                             showBack = true,
-                            onBackClick = { navController.popBackStack() },
-                            extraActions = {
-                                Button(
-                                    onClick = { showAddSheet = true },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    modifier = Modifier.padding(end = 12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Add", style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                                }
-                            }
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    },
+                    floatingActionButton = {
+                        ExtendedFloatingActionButton(
+                            onClick = { showAddSheet = true },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            shape = RoundedCornerShape(16.dp),
+                            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            text = { Text("Add Rx") }
                         )
                     }
                 ) { paddingValues ->
@@ -120,7 +114,7 @@ fun PrescriptionsScreen(
                         ) {
                             EmptyStateCard(
                                 title = "No prescriptions saved",
-                                description = "Tap '+ Add' to attach a prescription photo and medicine notes.",
+                                description = "Tap '+ Add Rx' below to attach a prescription photo and medicine notes.",
                                 icon = Icons.Default.Info
                             )
                         }
@@ -130,7 +124,7 @@ fun PrescriptionsScreen(
                             modifier = Modifier
                                 .padding(paddingValues)
                                 .fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {

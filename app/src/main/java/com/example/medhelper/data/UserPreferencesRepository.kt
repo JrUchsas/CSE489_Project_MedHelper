@@ -3,6 +3,7 @@ package com.example.medhelper.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,6 +37,9 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext private 
     private val LOCK_SCREEN_ENABLED_KEY = booleanPreferencesKey("emergency_lock_enabled")
     private val REDUCED_MOTION_KEY = booleanPreferencesKey("reduced_motion")
     private val SLOW_MO_KEY = booleanPreferencesKey("slow_mo_motion")
+    private val REMINDERS_ENABLED_KEY = booleanPreferencesKey("reminders_enabled")
+    private val LOW_STOCK_THRESHOLD_KEY = intPreferencesKey("low_stock_threshold")
+    private val DEFAULT_REFILL_AMOUNT_KEY = intPreferencesKey("default_refill_amount")
 
     val authToken: Flow<String?> = context.dataStore.data
         .map { preferences -> preferences[AUTH_TOKEN_KEY] }
@@ -48,6 +52,15 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext private 
 
     val slowMoMotion: Flow<Boolean> = context.dataStore.data
         .map { preferences -> preferences[SLOW_MO_KEY] ?: false }
+
+    val remindersEnabled: Flow<Boolean> = context.dataStore.data
+        .map { preferences -> preferences[REMINDERS_ENABLED_KEY] ?: true }
+
+    val lowStockThreshold: Flow<Int> = context.dataStore.data
+        .map { preferences -> preferences[LOW_STOCK_THRESHOLD_KEY] ?: 5 }
+
+    val defaultRefillAmount: Flow<Int> = context.dataStore.data
+        .map { preferences -> preferences[DEFAULT_REFILL_AMOUNT_KEY] ?: 10 }
 
     val emergencyCard: Flow<EmergencyCardData> = context.dataStore.data
         .map { preferences ->
@@ -88,6 +101,24 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext private 
     suspend fun setSlowMoMotion(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[SLOW_MO_KEY] = enabled
+        }
+    }
+
+    suspend fun setRemindersEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[REMINDERS_ENABLED_KEY] = enabled
+        }
+    }
+
+    suspend fun setLowStockThreshold(threshold: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[LOW_STOCK_THRESHOLD_KEY] = threshold
+        }
+    }
+
+    suspend fun setDefaultRefillAmount(amount: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[DEFAULT_REFILL_AMOUNT_KEY] = amount
         }
     }
 

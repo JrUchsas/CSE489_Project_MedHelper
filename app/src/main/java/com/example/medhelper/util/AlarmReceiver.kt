@@ -7,9 +7,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.room.Room
 import com.example.medhelper.R
+import com.example.medhelper.data.UserPreferencesRepository
 import com.example.medhelper.data.local.MedHelperDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class AlarmReceiver : BroadcastReceiver() {
@@ -22,13 +24,16 @@ class AlarmReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    val db = Room.databaseBuilder(ctx, MedHelperDatabase::class.java, "medhelper_db")
-                        .fallbackToDestructiveMigration(dropAllTables = true)
-                        .build()
-                    val meds = db.medicationDao().getAllMedicationsSync()
-                    val scheduler = AlarmScheduler(ctx)
-                    meds.forEach { scheduler.scheduleAlarm(it) }
-                    db.close()
+                    val prefs = UserPreferencesRepository(ctx.applicationContext)
+                    if (prefs.remindersEnabled.first()) {
+                        val db = Room.databaseBuilder(ctx, MedHelperDatabase::class.java, "medhelper_db")
+                            .fallbackToDestructiveMigration(dropAllTables = true)
+                            .build()
+                        val meds = db.medicationDao().getAllMedicationsSync()
+                        val scheduler = AlarmScheduler(ctx)
+                        meds.forEach { scheduler.scheduleAlarm(it) }
+                        db.close()
+                    }
                 } finally {
                     pendingResult.finish()
                 }

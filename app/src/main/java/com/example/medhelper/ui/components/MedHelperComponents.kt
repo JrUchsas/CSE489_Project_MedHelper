@@ -286,6 +286,7 @@ fun StatusChip(
 @Composable
 fun StockProgressBar(
     stockCount: Int,
+    lowStockThreshold: Int = 5,
     maxStock: Int = 20,
     modifier: Modifier = Modifier
 ) {
@@ -301,7 +302,7 @@ fun StockProgressBar(
     )
     val barColor = when {
         stockCount <= 2 -> MaterialTheme.colorScheme.error
-        stockCount <= 5 -> MaterialTheme.colorScheme.tertiary
+        stockCount <= lowStockThreshold -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -318,7 +319,7 @@ fun StockProgressBar(
             Text(
                 text = "$stockCount pills left",
                 style = MaterialTheme.typography.labelMedium,
-                color = if (stockCount <= 5) barColor else MaterialTheme.colorScheme.onSurface
+                color = if (stockCount <= lowStockThreshold) barColor else MaterialTheme.colorScheme.onSurface
             )
         }
         Spacer(modifier = Modifier.height(6.dp))

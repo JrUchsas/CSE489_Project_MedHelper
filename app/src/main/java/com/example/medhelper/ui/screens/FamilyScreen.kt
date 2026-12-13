@@ -60,23 +60,17 @@ fun FamilyScreen(
             MedHelperTopBar(
                 title = "Family Profiles",
                 subtitle = "Manage care under one account",
-                onMenuClick = { scope.launch { drawerState.open() } },
-                extraActions = {
-                    Button(
-                        onClick = { showAddDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add", style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    }
-                }
+                onMenuClick = { scope.launch { drawerState.open() } }
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showAddDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(16.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Add Member") }
             )
         }
     ) { paddingValues ->
@@ -84,14 +78,14 @@ fun FamilyScreen(
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (familyMembers.isEmpty()) {
                 item {
                     EmptyStateCard(
                         title = "No family members yet",
-                        description = "Tap '+ Add' in the top bar to track parents, children, or dependents separately.",
+                        description = "Tap '+ Add Member' below to track parents, children, or dependents separately.",
                         icon = Icons.Default.Person
                     )
                 }

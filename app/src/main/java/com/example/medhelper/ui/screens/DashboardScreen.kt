@@ -72,6 +72,8 @@ fun DashboardScreen(
     val medications by medicationViewModel.medications.collectAsState()
     val familyMembers by familyViewModel.familyMembers.collectAsState()
     val dosesTakenToday by medicationViewModel.dosesTakenToday.collectAsState()
+    val lowStockThreshold by medicationViewModel.lowStockThreshold.collectAsState()
+    val defaultRefillAmount by medicationViewModel.defaultRefillAmount.collectAsState()
     val medError by medicationViewModel.error.collectAsState()
     val authToken by authViewModel.authToken.collectAsState()
     val darkPref by authViewModel.isDarkTheme.collectAsState()
@@ -121,8 +123,8 @@ fun DashboardScreen(
         }
     }
 
-    val lowStockMeds = remember(medications) {
-        medications.filter { it.stockCount <= 5 }
+    val lowStockMeds = remember(medications, lowStockThreshold) {
+        medications.filter { it.stockCount <= lowStockThreshold }
     }
 
     Scaffold(
@@ -134,20 +136,6 @@ fun DashboardScreen(
                 subtitle = "Daily reminders & adherence",
                 onMenuClick = { scope.launch { drawerState.open() } },
                 extraActions = {
-                    Button(
-                        onClick = { navController.navigate("add_medication") },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Med", style = MaterialTheme.typography.labelMedium)
-                    }
                     val toggleDesc = if (isDark) "Switch to Light Mode" else "Switch to Dark Mode"
                     val iconTint = MaterialTheme.colorScheme.onSurface
                     val bgTint = MaterialTheme.colorScheme.background
@@ -192,13 +180,23 @@ fun DashboardScreen(
                     }
                 }
             )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { navController.navigate("add_medication") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(16.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Add Med") }
+            )
         }
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -272,7 +270,7 @@ fun DashboardScreen(
                 item {
                     EmptyStateCard(
                         title = "No medications scheduled",
-                        description = "Tap '+ Add Med' in the top bar to schedule your first reminder and stock counter.",
+                        description = "Tap '+ Add Med' below to schedule your first reminder and stock counter.",
                         icon = Icons.Default.Notifications
                     )
                 }
@@ -288,6 +286,8 @@ fun DashboardScreen(
                         MedicationItem(
                             medication = medication,
                             assigneeLabel = assignee,
+                            lowStockThreshold = lowStockThreshold,
+                            defaultRefillAmount = defaultRefillAmount,
                             onTakeDose = {
                                 medicationViewModel.takeDose(medication, assignee)
                                 scope.launch {
@@ -301,9 +301,9 @@ fun DashboardScreen(
                                 }
                             },
                             onRefill = {
-                                medicationViewModel.refillMedicationStock(medication.id, 10)
+                                medicationViewModel.refillMedicationStock(medication.id, defaultRefillAmount)
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Added +10 pills to ${medication.name}")
+                                    snackbarHostState.showSnackbar("Added +$defaultRefillAmount pills to ${medication.name}")
                                 }
                             },
                             onDeleteClick = {
@@ -363,6 +363,8 @@ private fun LowStockBannerCard(
 fun MedicationItem(
     medication: Medication,
     assigneeLabel: String = "Me",
+    lowStockThreshold: Int = 5,
+    defaultRefillAmount: Int = 10,
     onTakeDose: () -> Unit,
     onSkipDose: () -> Unit,
     onRefill: () -> Unit,
@@ -446,7 +448,10 @@ fun MedicationItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            StockProgressBar(stockCount = medication.stockCount)
+            StockProgressBar(
+                stockCount = medication.stockCount,
+                lowStockThreshold = lowStockThreshold
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -474,12 +479,12 @@ fun MedicationItem(
                 ) {
                     Text("Skip", maxLines = 1)
                 }
-                if (medication.stockCount <= 5) {
+                if (medication.stockCount <= lowStockThreshold) {
                     FilledTonalButton(
                         onClick = onRefill,
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("+10", color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        Text("+$defaultRefillAmount", color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     }
                 }
             }

@@ -46,7 +46,8 @@ fun MoreScreen(
     medicationViewModel: MedicationViewModel = hiltViewModel()
 ) {
     val medications by medicationViewModel.medications.collectAsState()
-    val lowCount = medications.count { it.stockCount <= 5 }
+    val lowStockThreshold by medicationViewModel.lowStockThreshold.collectAsState()
+    val lowCount = medications.count { it.stockCount <= lowStockThreshold }
 
     val menuItems = listOf(
         MoreMenuItem(
@@ -58,7 +59,7 @@ fun MoreScreen(
         ),
         MoreMenuItem(
             title = "Low Stock & Refill Reminders",
-            subtitle = "$lowCount medication${if (lowCount == 1) "" else "s"} at 5 pills or below",
+            subtitle = "$lowCount medication${if (lowCount == 1) "" else "s"} at $lowStockThreshold pills or below",
             route = "low_stock_reminder",
             icon = Icons.Default.Warning,
             tint = MaterialTheme.colorScheme.tertiary

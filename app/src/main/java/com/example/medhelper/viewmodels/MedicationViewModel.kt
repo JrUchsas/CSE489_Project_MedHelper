@@ -33,6 +33,15 @@ class MedicationViewModel @Inject constructor(
     private val _dosesTakenToday = MutableStateFlow(0)
     val dosesTakenToday: StateFlow<Int> = _dosesTakenToday
 
+    private val _remindersEnabled = MutableStateFlow(true)
+    val remindersEnabled: StateFlow<Boolean> = _remindersEnabled
+
+    private val _lowStockThreshold = MutableStateFlow(5)
+    val lowStockThreshold: StateFlow<Int> = _lowStockThreshold
+
+    private val _defaultRefillAmount = MutableStateFlow(10)
+    val defaultRefillAmount: StateFlow<Int> = _defaultRefillAmount
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
@@ -57,6 +66,33 @@ class MedicationViewModel @Inject constructor(
             doseLogDao.getTakenCountSince(startOfDay).collect { count ->
                 _dosesTakenToday.value = count
             }
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.remindersEnabled.collect { _remindersEnabled.value = it }
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.lowStockThreshold.collect { _lowStockThreshold.value = it }
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.defaultRefillAmount.collect { _defaultRefillAmount.value = it }
+        }
+    }
+
+    fun setRemindersEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            medicationRepository.setRemindersEnabled(enabled)
+        }
+    }
+
+    fun setLowStockThreshold(threshold: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.setLowStockThreshold(threshold)
+        }
+    }
+
+    fun setDefaultRefillAmount(amount: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.setDefaultRefillAmount(amount)
         }
     }
 

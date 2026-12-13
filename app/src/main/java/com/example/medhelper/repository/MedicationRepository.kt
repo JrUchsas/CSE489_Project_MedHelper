@@ -53,7 +53,19 @@ class MedicationRepository @Inject constructor(
             familyMemberRemoteId = dto.familyMemberId
         )
         val insertedId = medicationDao.insertMedication(savedEntity).toInt()
-        alarmScheduler.scheduleAlarm(savedEntity.copy(id = insertedId))
+        if (userPreferencesRepository.remindersEnabled.first()) {
+            alarmScheduler.scheduleAlarm(savedEntity.copy(id = insertedId))
+        }
+    }
+
+    suspend fun setRemindersEnabled(enabled: Boolean) {
+        userPreferencesRepository.setRemindersEnabled(enabled)
+        val meds = medicationDao.getAllMedicationsSync()
+        if (enabled) {
+            meds.forEach { alarmScheduler.scheduleAlarm(it) }
+        } else {
+            meds.forEach { alarmScheduler.cancelAlarm(it.id) }
+        }
     }
 
     suspend fun decrementMedicationStock(medicationId: Int) {
@@ -106,6 +118,7 @@ class MedicationRepository @Inject constructor(
                 member.remoteId?.let { it to member.id }
             }.toMap()
 
+            val remindersEnabled = userPreferencesRepository.remindersEnabled.first()
             medicationDao.clearAllMedications()
             response.body()!!.forEach { dto ->
                 val entity = Medication(
@@ -118,7 +131,9 @@ class MedicationRepository @Inject constructor(
                     familyMemberRemoteId = dto.familyMemberId
                 )
                 val insertedId = medicationDao.insertMedication(entity).toInt()
-                alarmScheduler.scheduleAlarm(entity.copy(id = insertedId))
+                if (remindersEnabled) {
+                    alarmScheduler.scheduleAlarm(entity.copy(id = insertedId))
+                }
             }
         }
     }
