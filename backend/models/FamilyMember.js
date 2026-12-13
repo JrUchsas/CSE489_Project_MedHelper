@@ -16,7 +16,7 @@ const familyMemberSchema = new mongoose.Schema({
     },
     dateOfBirth: {
         type: Date,
-        required: true
+        required: false
     },
     medications: [{
         type: mongoose.Schema.Types.ObjectId,

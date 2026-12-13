@@ -7,9 +7,11 @@ import androidx.room.PrimaryKey
 data class Medication(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
+    val remoteId: String? = null,
     val name: String,
     val dosage: String,
     val schedule: String,
     val stockCount: Int,
-    val familyMemberId: Int? = null // Null if for the main user
+    val familyMemberId: Int? = null, // Local Room FamilyMember ID; null if for main user
+    val familyMemberRemoteId: String? = null
 )

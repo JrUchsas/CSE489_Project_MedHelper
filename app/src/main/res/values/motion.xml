@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Login-to-Navbar Morph Choreography Timings & Dimensions -->
+    <integer name="main_login_button_fade_duration">250</integer>
+    <integer name="shrink_duration">500</integer>
+    <integer name="fill_delay">250</integer>
+    <integer name="fill_duration">500</integer>
+    <integer name="translate_duration">1250</integer>
+    <dimen name="shrink_size">12dp</dimen>
+</resources>

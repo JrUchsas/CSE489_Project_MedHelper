@@ -32,6 +32,10 @@ class FamilyViewModel @Inject constructor(
         }
     }
 
+    fun clearError() {
+        _error.value = null
+    }
+
     fun addFamilyMember(familyMember: FamilyMember) {
         viewModelScope.launch {
             try {
@@ -40,11 +44,7 @@ class FamilyViewModel @Inject constructor(
                     familyRepository.addFamilyMember(it, familyMember)
                 }
             } catch (e: Exception) {
-                _error.value = when (e) {
-                    is java.net.UnknownHostException -> "No internet connection. Please check your network settings."
-                    is java.net.ConnectException -> "Unable to connect to the server. Please try again later."
-                    else -> e.message ?: "An unexpected network error occurred."
-                }
+                _error.value = mapError(e)
             }
         }
     }
@@ -57,11 +57,7 @@ class FamilyViewModel @Inject constructor(
                     familyRepository.fetchAndCacheFamilyMembers(it)
                 }
             } catch (e: Exception) {
-                _error.value = when (e) {
-                    is java.net.UnknownHostException -> "No internet connection. Please check your network settings."
-                    is java.net.ConnectException -> "Unable to connect to the server. Please try again later."
-                    else -> e.message ?: "An unexpected network error occurred."
-                }
+                _error.value = mapError(e)
             }
         }
     }
@@ -71,12 +67,14 @@ class FamilyViewModel @Inject constructor(
             try {
                 familyRepository.deleteFamilyMember(familyMember)
             } catch (e: Exception) {
-                _error.value = when (e) {
-                    is java.net.UnknownHostException -> "No internet connection. Please check your network settings."
-                    is java.net.ConnectException -> "Unable to connect to the server. Please try again later."
-                    else -> e.message ?: "An unexpected network error occurred."
-                }
+                _error.value = mapError(e)
             }
         }
+    }
+
+    private fun mapError(e: Exception): String = when (e) {
+        is java.net.UnknownHostException -> "No internet connection. Please check your network settings."
+        is java.net.ConnectException -> "Unable to connect to the server. Please try again later."
+        else -> e.message ?: "An unexpected error occurred."
     }
 }

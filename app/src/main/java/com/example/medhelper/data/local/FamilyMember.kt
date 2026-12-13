@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 data class FamilyMember(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
+    val remoteId: String? = null,
     val name: String,
     val relationship: String
 )

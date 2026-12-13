@@ -3,8 +3,14 @@ package com.example.medhelper.di
 import android.content.Context
 import androidx.room.Room
 import com.example.medhelper.data.UserPreferencesRepository
+import com.example.medhelper.data.local.DoctorDao
+import com.example.medhelper.data.local.DoseLogDao
+import com.example.medhelper.data.local.FamilyMemberDao
 import com.example.medhelper.data.local.MedHelperDatabase
+import com.example.medhelper.data.local.MedicationDao
+import com.example.medhelper.data.local.PrescriptionDao
 import com.example.medhelper.data.remote.ApiService
+import com.example.medhelper.util.AlarmScheduler
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,22 +31,40 @@ object AppModule {
             context,
             MedHelperDatabase::class.java,
             "medhelper_db"
-        ).build()
+        )
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
     }
 
     @Provides
     @Singleton
-    fun provideMedicationDao(database: MedHelperDatabase) = database.medicationDao()
+    fun provideMedicationDao(database: MedHelperDatabase): MedicationDao = database.medicationDao()
 
     @Provides
     @Singleton
-    fun provideFamilyMemberDao(database: MedHelperDatabase) = database.familyMemberDao()
+    fun provideFamilyMemberDao(database: MedHelperDatabase): FamilyMemberDao = database.familyMemberDao()
+
+    @Provides
+    @Singleton
+    fun provideDoseLogDao(database: MedHelperDatabase): DoseLogDao = database.doseLogDao()
+
+    @Provides
+    @Singleton
+    fun provideDoctorDao(database: MedHelperDatabase): DoctorDao = database.doctorDao()
+
+    @Provides
+    @Singleton
+    fun providePrescriptionDao(database: MedHelperDatabase): PrescriptionDao = database.prescriptionDao()
+
+    @Provides
+    @Singleton
+    fun provideAlarmScheduler(@ApplicationContext context: Context): AlarmScheduler = AlarmScheduler(context)
 
     @Provides
     @Singleton
     fun provideApiService(): ApiService {
         return Retrofit.Builder()
-            .baseUrl("http://192.168.0.116:5000/") // Use your local IP for physical device
+            .baseUrl("http://192.168.0.120:5000/") // Local machine LAN IP for physical device
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ApiService::class.java)

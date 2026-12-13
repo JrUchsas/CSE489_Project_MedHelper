@@ -1,21 +1,32 @@
 package com.example.medhelper.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.medhelper.data.local.FamilyMember
+import com.example.medhelper.ui.components.EmptyStateCard
+import com.example.medhelper.ui.components.MedHelperTopBar
+import com.example.medhelper.ui.components.StatusChip
+import com.example.medhelper.viewmodels.AuthViewModel
 import com.example.medhelper.viewmodels.FamilyViewModel
-import com.example.medhelper.viewmodels.AuthViewModel // Import AuthViewModel
+import com.example.medhelper.viewmodels.MedicationViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -26,75 +37,196 @@ fun FamilyScreen(
     drawerState: DrawerState,
     scope: CoroutineScope,
     familyViewModel: FamilyViewModel = hiltViewModel(),
-    authViewModel: AuthViewModel = hiltViewModel() // Add AuthViewModel
+    medicationViewModel: MedicationViewModel = hiltViewModel(),
+    authViewModel: AuthViewModel = hiltViewModel()
 ) {
     val familyMembers by familyViewModel.familyMembers.collectAsState()
+    val familyError by familyViewModel.error.collectAsState()
+    val medications by medicationViewModel.medications.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(familyError) {
+        familyError?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            familyViewModel.clearError()
+        }
+    }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = { Text("Family Members") },
-                navigationIcon = {
-                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { authViewModel.logout() }) {
-                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Logout")
+            MedHelperTopBar(
+                title = "Family Profiles",
+                subtitle = "Manage care under one account",
+                onMenuClick = { scope.launch { drawerState.open() } },
+                extraActions = {
+                    Button(
+                        onClick = { showAddDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Add", style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Family Member")
-            }
         }
     ) { paddingValues ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .padding(paddingValues)
-                .fillMaxSize()
-                .padding(16.dp)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (familyMembers.isEmpty()) {
-                Text("No family members added yet. Click the + button to add one.")
+                item {
+                    EmptyStateCard(
+                        title = "No family members yet",
+                        description = "Tap '+ Add' in the top bar to track parents, children, or dependents separately.",
+                        icon = Icons.Default.Person
+                    )
+                }
             } else {
-                LazyColumn {
-                    items(familyMembers) { member ->
-                        FamilyMemberItem(member = member)
-                    }
+                items(familyMembers, key = { it.id }) { member ->
+                    val medsCount = medications.count { it.familyMemberId == member.id }
+                    FamilyMemberItem(
+                        member = member,
+                        medCount = medsCount,
+                        onDelete = { familyViewModel.deleteFamilyMember(member) }
+                    )
                 }
             }
         }
     }
 
     if (showAddDialog) {
-        AddFamilyMemberDialog(onDismiss = { showAddDialog = false }) { name, relationship ->
-            val newFamilyMember = FamilyMember(name = name, relationship = relationship)
-            familyViewModel.addFamilyMember(newFamilyMember)
-            showAddDialog = false
+        var name by remember { mutableStateOf("") }
+        var relationship by remember { mutableStateOf("") }
+
+        // Pattern 5: Enter & Exit ModalBottomSheet
+        ModalBottomSheet(
+            onDismissRequest = { showAddDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Add Family Member", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Full Name") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = relationship,
+                    onValueChange = { relationship = it },
+                    label = { Text("Relationship (e.g., Son, Mother)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        if (name.isNotBlank() && relationship.isNotBlank()) {
+                            familyViewModel.addFamilyMember(
+                                FamilyMember(name = name.trim(), relationship = relationship.trim())
+                            )
+                            showAddDialog = false
+                        }
+                    },
+                    enabled = name.isNotBlank() && relationship.isNotBlank(),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text("Save Profile")
+                }
+            }
         }
     }
 }
 
 @Composable
-fun FamilyMemberItem(member: FamilyMember) {
+fun FamilyMemberItem(
+    member: FamilyMember,
+    medCount: Int = 0,
+    onDelete: (() -> Unit)? = null
+) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = member.name, style = MaterialTheme.typography.titleMedium)
-            Text(text = "Relationship: ${member.relationship}", style = MaterialTheme.typography.bodyMedium)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = member.name.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = member.name, style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = member.relationship,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            StatusChip(
+                text = "$medCount Med${if (medCount == 1) "" else "s"}",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Remove",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddFamilyMemberDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
@@ -102,31 +234,37 @@ fun AddFamilyMemberDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add New Family Member") },
+        title = { Text("Add Family Member") },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text("Full Name") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = relationship,
                     onValueChange = { relationship = it },
                     label = { Text("Relationship (e.g., Son, Mother)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            Button(onClick = { onAdd(name, relationship) }) {
-                Text("Add")
+            Button(
+                onClick = { onAdd(name, relationship) },
+                enabled = name.isNotBlank() && relationship.isNotBlank()
+            ) {
+                Text("Save Profile")
             }
         },
         dismissButton = {
-            Button(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }

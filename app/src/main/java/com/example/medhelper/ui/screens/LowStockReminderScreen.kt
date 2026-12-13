@@ -1,63 +1,129 @@
 package com.example.medhelper.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.DrawerState
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.example.medhelper.ui.components.EmptyStateCard
+import com.example.medhelper.ui.components.MedHelperTopBar
+import com.example.medhelper.ui.components.StatusChip
+import com.example.medhelper.ui.components.StockProgressBar
+import com.example.medhelper.viewmodels.AuthViewModel
+import com.example.medhelper.viewmodels.FamilyViewModel
+import com.example.medhelper.viewmodels.MedicationViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.medhelper.viewmodels.AuthViewModel // Import AuthViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LowStockReminderScreen(
     navController: NavController,
     drawerState: DrawerState,
     scope: CoroutineScope,
-    authViewModel: AuthViewModel = hiltViewModel() // Add AuthViewModel
+    medicationViewModel: MedicationViewModel = hiltViewModel(),
+    familyViewModel: FamilyViewModel = hiltViewModel(),
+    authViewModel: AuthViewModel = hiltViewModel()
 ) {
+    val medications by medicationViewModel.medications.collectAsState()
+    val familyMembers by familyViewModel.familyMembers.collectAsState()
+    val lowStockMeds = remember(medications) { medications.filter { it.stockCount <= 5 } }
+    val snackbarHostState = remember { SnackbarHostState() }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = { Text("Low Stock Reminders") },
-                navigationIcon = {
-                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { authViewModel.logout() }) {
-                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Logout")
-                    }
-                }
+            MedHelperTopBar(
+                title = "Low Stock Alerts",
+                subtitle = "Medications needing refill soon",
+                showBack = true,
+                onBackClick = { navController.popBackStack() }
             )
         }
     ) { paddingValues ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .padding(paddingValues)
-                .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("This is the Low Stock Reminders Screen")
+            if (lowStockMeds.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        title = "All medications are well-stocked",
+                        description = "No prescriptions currently need a refill. We'll alert you when stock drops to 5 pills or below.",
+                        icon = Icons.Default.Check
+                    )
+                }
+            } else {
+                items(lowStockMeds, key = { it.id }) { med ->
+                    val isCritical = med.stockCount <= 2
+                    val assignee = familyMembers.find { it.id == med.familyMemberId }?.name ?: "Me"
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isCritical) MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+                            else MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = if (isCritical) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(text = med.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            text = "Only ${med.stockCount} pill${if (med.stockCount == 1) "" else "s"} left • $assignee",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isCritical) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
+                                        )
+                                    }
+                                }
+                                Button(
+                                    onClick = {
+                                        medicationViewModel.refillMedicationStock(med.id, 10)
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Added +10 pills to ${med.name}")
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text("+10 Refill", maxLines = 1)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            StockProgressBar(stockCount = med.stockCount)
+                        }
+                    }
+                }
+            }
         }
     }
 }

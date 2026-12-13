@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Medication = require('../models/Medication');
 
 // @route   POST api/medications
@@ -55,6 +56,10 @@ exports.getMedications = async (req, res) => {
 exports.updateMedication = async (req, res) => {
     const { stockCount } = req.body;
 
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ msg: 'Invalid medication id' });
+    }
+
     try {
         let medication = await Medication.findById(req.params.id);
 
@@ -84,6 +89,9 @@ exports.updateMedication = async (req, res) => {
 // @desc    Delete a medication
 // @access  Private
 exports.deleteMedication = async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ msg: 'Invalid medication id' });
+    }
     try {
         let medication = await Medication.findById(req.params.id);
 
@@ -96,7 +104,7 @@ exports.deleteMedication = async (req, res) => {
             return res.status(401).json({ msg: 'Not authorized' });
         }
 
-        await Medication.findByIdAndRemove(req.params.id);
+        await Medication.findByIdAndDelete(req.params.id);
 
         res.json({ msg: 'Medication removed' });
     } catch (err) {

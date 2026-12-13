@@ -1,4 +1,5 @@
 const FamilyMember = require('../models/FamilyMember');
+const Medication = require('../models/Medication');
 
 // @route   POST api/family
 // @desc    Add a new family member
@@ -51,7 +52,11 @@ exports.deleteFamilyMember = async (req, res) => {
             return res.status(401).json({ msg: 'Not authorized' });
         }
 
-        await FamilyMember.findByIdAndRemove(req.params.id);
+        await FamilyMember.findByIdAndDelete(req.params.id);
+        await Medication.updateMany(
+            { userId: req.user.id, familyMemberId: req.params.id },
+            { $set: { familyMemberId: null } }
+        );
 
         res.json({ msg: 'Family member removed' });
     } catch (err) {

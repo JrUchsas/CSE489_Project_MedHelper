@@ -2,41 +2,41 @@ package com.example.medhelper.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// Synced with Med Help Preview (WCAG AA contrast-verified clinical palette)
+val TealPrimary = Color(0xFF0F766E)
+val TealPrimaryDark = Color(0xFF2DD4BF)
+val TealDeep = Color(0xFF115E59)
+val TealContainerLight = Color(0xFFCCFBF1)
+val TealContainerDark = Color(0xFF115E59)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val SkySecondary = Color(0xFF0369A1)
+val SkySecondaryDark = Color(0xFF38BDF8)
+val SkyContainerLight = Color(0xFFE0F2FE)
+val SkyContainerDark = Color(0xFF075985)
 
-// Custom Colors
-val primaryLight = Color(0xFF4CAF50) // A vibrant green
-val primaryDark = Color(0xFF81C784) // A lighter green for dark theme
+val AmberWarning = Color(0xFFB45309)
+val AmberWarningDark = Color(0xFFFBBF24)
+val AmberContainerLight = Color(0xFFFEF3C7)
+val AmberContainerDark = Color(0xFF78350F)
 
-val secondaryLight = Color(0xFFFFC107) // A warm amber
-val secondaryDark = Color(0xFFFFD54F) // A lighter amber for dark theme
+val RoseError = Color(0xFFBE123C)
+val RoseErrorDark = Color(0xFFFB7185)
+val RoseContainerLight = Color(0xFFFFE4E6)
+val RoseContainerDark = Color(0xFF881337)
 
-val tertiaryLight = Color(0xFF2196F3) // A cool blue
-val tertiaryDark = Color(0xFF64B5F6) // A lighter blue for dark theme
+val EmeraldSuccess = Color(0xFF047857)
+val EmeraldSuccessDark = Color(0xFF34D399)
 
-val backgroundLight = Color(0xFFFFFFFF) // Clean white
-val backgroundDark = Color(0xFF121212) // Standard dark background
+val BackgroundLight = Color(0xFFF6FAF9)
+val SurfaceLight = Color(0xFFFFFFFF)
+val SurfaceVariantLight = Color(0xFFEDF4F3)
+val OnSurfaceLight = Color(0xFF0F172A)
+val OnSurfaceMutedLight = Color(0xFF475569)
+val OutlineLight = Color(0xFFE2E8F0)
 
-val surfaceLight = Color(0xFFFFFFFF)
-val surfaceDark = Color(0xFF121212)
-
-val onPrimaryLight = Color.White
-val onPrimaryDark = Color.Black
-
-val onSecondaryLight = Color.Black
-val onSecondaryDark = Color.Black
-
-val onTertiaryLight = Color.White
-val onTertiaryDark = Color.Black
-
-val onBackgroundLight = Color.Black
-val onBackgroundDark = Color.White
-
-val onSurfaceLight = Color.Black
-val onSurfaceDark = Color.White
+val BackgroundDark = Color(0xFF0B1220)
+val SurfaceDark = Color(0xFF131D2F)
+val SurfaceVariantDark = Color(0xFF1B283F)
+val OnSurfaceDark = Color(0xFFF1F5F9)
+val OnSurfaceMutedDark = Color(0xFF94A3B8)
+val OutlineDark = Color(0xFF293548)
