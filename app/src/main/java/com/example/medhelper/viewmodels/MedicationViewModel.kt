@@ -10,6 +10,7 @@ import com.example.medhelper.data.local.Medication
 import com.example.medhelper.repository.FamilyRepository
 import com.example.medhelper.repository.MedicationRepository
 import com.example.medhelper.util.NotificationHelper
+import com.example.medhelper.util.ScheduleHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,6 +136,17 @@ class MedicationViewModel @Inject constructor(
     fun takeDose(medication: Medication, assigneeName: String) {
         viewModelScope.launch {
             try {
+                if (medication.stockCount <= 0) return@launch
+                val startOfToday = ScheduleHelper.startOfTodayMillis()
+                val takenToday = _doseLogs.value.count { log ->
+                    log.status == "Taken" &&
+                        log.timestampMillis >= startOfToday &&
+                        log.medicationName.equals(medication.name, ignoreCase = true) &&
+                        log.assigneeName.equals(assigneeName, ignoreCase = true)
+                }
+                val dailyTarget = ScheduleHelper.targetDosesPerDay(medication.schedule)
+                if (takenToday >= dailyTarget) return@launch
+
                 medicationRepository.decrementMedicationStock(medication.id)
                 doseLogDao.insertLog(
                     DoseLog(

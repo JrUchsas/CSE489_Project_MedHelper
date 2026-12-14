@@ -7,16 +7,16 @@ MedHelper ("Med Help") is a Kotlin / Jetpack Compose Android medication manageme
 ## Key Features
 
 * **Authentication:** Account registration, sign-in, and session lookup backed by JWT and `bcryptjs`.
-* **Medication Dashboard & Reminders:** Schedule exact medication alarms and notifications (`SCHEDULE_EXACT_ALARM`), search and filter reminders by family profile, log taken/skipped doses, and quickly add medications via the floating action button (with light/dark mode toggle in the top bar).
+* **Medication Dashboard & Multi-Dose Reminders:** Schedule exact medication alarms across customizable daily frequencies (**Once Daily**, **Twice Daily**, **Three Times**, **Weekly**) and per-slot timestamps (**Morning**, **Noon**, **Night** — e.g. `Twice Daily • Morning 8:00 AM, Night 9:00 PM`) with independent `AlarmManager` notifications per time slot (`SCHEDULE_EXACT_ALARM`). Includes a modern adherence hero card (animated ring, shimmer progress bar, and 3-stat strip), search & family profile filters, daily dose quota locking (`Log Taken` → `Take Again` → locked `Taken Today`), tap-to-edit medication sheet, dynamic light/dark system bars, and the `+ Add Med` FAB.
 * **Family Profiles:** Manage family members and track medications per profile.
 * **Low Stock & Refill Alerts:** Track remaining doses with visual stock progress bars, configurable low-stock thresholds, and customizable default refill amounts.
-* **Doctor & Appointment Tracker:** Manage saved doctors and upcoming appointments on-device.
-* **Prescription Storage:** Store and view prescription records and photos locally.
+* **Doctor & Appointment Tracker:** Manage saved doctors (with direct dial) and upcoming appointments using a spring gliding sub-tab switcher (`Appointments` | `Doctors`) and `HorizontalPager`.
+* **Prescription Storage:** Store and view prescription records and photos locally with Material 3 container transform transitions.
 * **Generic vs. Brand Name Finder:** Fast, local-first MedEx-style lookup combining an indexed DGDA Bangladesh catalog (`bd_catalog.json.gz` streamed with Gson `JsonReader`), optional Cloud MongoDB catalog routes, and concurrent live OpenFDA + NIH RxNorm + NIH RxTerms enrichment. Tap any generic to view clinical monographs and all matching brands, or tap **Add to My Meds** to pre-fill the medication form.
-* **Nearby Pharmacies (OpenStreetMap + External GPS Maps):** Interactive embedded OpenStreetMap Leaflet map bundled locally (`app/src/main/assets/leaflet/` with Carto tile fallback) showing your live GPS location, nearby pharmacy markers fetched in parallel from OpenStreetMap Nominatim & Photon (with Overpass JSON fallback), `24/7 Only` and radius (`1.5 km` / `3 km` / `5 km`) filters, synchronized card-to-pin selection (`Spot on Map`), and external Google Maps navigation options (`Nearest`, `24/7 Maps`, `Directions`).
-* **Quick Log History:** Review historical medication adherence (`taken` / `skipped` logs).
-* **Emergency Medical Info:** Store critical emergency details (allergies, blood type, emergency contacts, etc.) in local preferences.
-* **App Settings & Accessibility:** Configure Appearance (Light/Dark theme), Reminders & Alarms (toggle & test notification), Stock & Refill Alerts (threshold & default refill count), Reduced Motion, Data & Sync, and About info.
+* **Nearby Pharmacies (OpenStreetMap + External GPS Maps):** Interactive embedded OpenStreetMap Leaflet map bundled locally (`app/src/main/assets/leaflet/` with Carto tile fallback) showing your live GPS location, nearby pharmacy markers fetched in parallel from OpenStreetMap Nominatim & Photon (with Overpass JSON fallback), `Open 24/7` and radius (`1.5 km` / `3 km` / `5 km`) filters, synchronized card-to-pin selection (`Spot on Map`), and external Google Maps navigation options (`Nearest`, `24/7 Maps`, `Directions`).
+* **Quick Log History:** Review chronological medication adherence (`All` | `Taken` | `Skipped`) with a gliding sub-tab switcher.
+* **Emergency Medical Info:** Store critical emergency details (allergies, blood type, conditions, ICE contact, lock-screen pinning) with a live lock-screen card preview banner.
+* **App Settings & Accessibility:** Comprehensive Settings screen with `System | Light | Dark` gliding appearance selector, **A+ Large Readable Text** (`15%` typography scale), **Scheduled Dose Alarms** + live **Exact Alarm Permission** check/grant & test notification, low-stock threshold & default refill increments, **Reduced Motion** & **0.5x Slow-Mo** toggles, manual cloud medication sync, clear logs confirmation, sign-out confirmation, and About/catalog metadata.
 
 ---
 
@@ -25,10 +25,10 @@ MedHelper ("Med Help") is a Kotlin / Jetpack Compose Android medication manageme
 The app uses a 4-tab bottom navigation bar alongside a side navigation drawer (`ModalNavigationDrawer`):
 
 * **Authentication Routes:** `login`, `register`
-* **Bottom Navigation (4 Tabs):**
-  * **Dashboard (`dashboard`):** Adherence summary, search/profile filters, upcoming medication reminders, dose logging, and floating `+` (`add_medication?name=...&dosage=...`) action.
+* **Bottom Navigation (4 Tabs, Material You Gliding Pill):**
+  * **Dashboard (`dashboard`):** Adherence hero card, search/profile filters, active medication schedule with per-dose quota states (`Log Taken` / `Take Again` / `Taken Today`), tap-to-edit sheet, and `+ Add Med` (`add_medication?name=...&dosage=...`) action.
   * **Family (`family`):** Manage family profiles and add members.
-  * **Doctors (`doctors`):** Track doctors and appointments.
+  * **Doctors (`doctors`):** Track appointments and doctors with gliding sub-tabs.
   * **More (`more`):** Hub for additional tools:
     * **Generic Finder (`generic_finder`)**
     * **Low Stock Reminders (`low_stock_reminder`)**
@@ -63,7 +63,7 @@ The app uses a 4-tab bottom navigation bar alongside a side navigation drawer (`
   * Medicine Catalog (`/api/catalog`, merging bundled `bd_catalog.json.gz` with dynamically updated `CatalogMedicine` MongoDB records)
 * **On-Device Persistence:**
   * **Room (`MedHelperDatabase` v3):** Cached `medications` and `family_members`, plus local `dose_logs`, `doctors`, `appointments`, and `prescriptions`
-  * **DataStore (`user_prefs`):** JWT token, theme preference, reduced motion toggle, reminders enabled flag, low-stock threshold, default refill amount, and emergency card data (`EmergencyCardData`)
+  * **DataStore (`user_prefs`):** JWT token, dark/light theme preference, `largeTextEnabled` readability toggle, `reducedMotion` and `slowMoMotion` toggles, reminders enabled flag, low-stock threshold, default refill amount, and emergency card data (`EmergencyCardData`)
 
 ---
 
@@ -167,7 +167,6 @@ npm start
 │   ├── routes/              # auth, catalog, family, and medication routes
 │   ├── server.js            # Express entrypoint & MongoDB connection
 │   └── .env.example         # Required environment variable keys
-├── preview/                 # Static HTML interactive UI preview (index.html)
 ├── Project Features.txt     # Original project feature specification
 └── README.md                # Project documentation
 ```

@@ -37,6 +37,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext private 
     private val LOCK_SCREEN_ENABLED_KEY = booleanPreferencesKey("emergency_lock_enabled")
     private val REDUCED_MOTION_KEY = booleanPreferencesKey("reduced_motion")
     private val SLOW_MO_KEY = booleanPreferencesKey("slow_mo_motion")
+    private val LARGE_TEXT_KEY = booleanPreferencesKey("large_text_enabled")
     private val REMINDERS_ENABLED_KEY = booleanPreferencesKey("reminders_enabled")
     private val LOW_STOCK_THRESHOLD_KEY = intPreferencesKey("low_stock_threshold")
     private val DEFAULT_REFILL_AMOUNT_KEY = intPreferencesKey("default_refill_amount")
@@ -52,6 +53,9 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext private 
 
     val slowMoMotion: Flow<Boolean> = context.dataStore.data
         .map { preferences -> preferences[SLOW_MO_KEY] ?: false }
+
+    val largeTextEnabled: Flow<Boolean> = context.dataStore.data
+        .map { preferences -> preferences[LARGE_TEXT_KEY] ?: false }
 
     val remindersEnabled: Flow<Boolean> = context.dataStore.data
         .map { preferences -> preferences[REMINDERS_ENABLED_KEY] ?: true }
@@ -101,6 +105,12 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext private 
     suspend fun setSlowMoMotion(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[SLOW_MO_KEY] = enabled
+        }
+    }
+
+    suspend fun setLargeTextEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[LARGE_TEXT_KEY] = enabled
         }
     }
 

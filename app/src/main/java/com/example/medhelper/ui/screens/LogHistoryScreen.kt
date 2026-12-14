@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.medhelper.ui.components.EmptyStateCard
+import com.example.medhelper.ui.components.GlidingSubTabRow
 import com.example.medhelper.ui.components.LocalMotionConfig
 import com.example.medhelper.ui.components.MedHelperTopBar
 import com.example.medhelper.ui.components.StatusChip
@@ -63,24 +64,18 @@ fun LogHistoryScreen(
                 .padding(paddingValues)
                 .fillMaxSize()
         ) {
-            // Pattern 3: Lateral Navigation Tabs + HorizontalPager
-            TabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = MaterialTheme.colorScheme.background
-            ) {
-                filters.forEachIndexed { index, title ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            scope.launch {
-                                if (motion.reducedMotion) pagerState.scrollToPage(index)
-                                else pagerState.animateScrollToPage(index)
-                            }
-                        },
-                        text = { Text(title, fontWeight = FontWeight.SemiBold) }
-                    )
-                }
-            }
+            // Preview Gliding Segmented Pill Switcher + HorizontalPager
+            GlidingSubTabRow(
+                tabs = filters,
+                selectedIndex = pagerState.currentPage,
+                onTabSelected = { index ->
+                    scope.launch {
+                        if (motion.reducedMotion) pagerState.scrollToPage(index)
+                        else pagerState.animateScrollToPage(index)
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
 
             HorizontalPager(
                 state = pagerState,

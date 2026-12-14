@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import com.example.medhelper.data.local.Medication
 import java.util.Calendar
-import java.util.regex.Pattern
 
 class AlarmScheduler(private val context: Context) {
 
@@ -17,29 +16,35 @@ class AlarmScheduler(private val context: Context) {
     fun scheduleAlarm(medication: Medication) {
         if (medication.id <= 0) return
 
-        val (triggerAtMillis, intervalMillis) = parseSchedule(medication.schedule)
+        // Clear any prior alarms for this medication before re-scheduling slots
+        cancelAlarm(medication.id)
 
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_ALARM_TRIGGER
-            putExtra("MEDICATION_ID", medication.id)
-            putExtra("MEDICATION_NAME", medication.name)
-            putExtra("MEDICATION_DOSAGE", medication.dosage)
-            data = Uri.parse("medhelper://medication/${medication.id}")
+        val entries = parseScheduleEntries(medication.schedule)
+        entries.forEachIndexed { slotIndex, (triggerAtMillis, intervalMillis) ->
+            val requestCode = slotRequestCode(medication.id, slotIndex)
+            val intent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_ALARM_TRIGGER
+                putExtra("MEDICATION_ID", medication.id)
+                putExtra("MEDICATION_SLOT", slotIndex)
+                putExtra("MEDICATION_NAME", medication.name)
+                putExtra("MEDICATION_DOSAGE", medication.dosage)
+                data = Uri.parse("medhelper://medication/${medication.id}/$slotIndex")
+            }
+
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            alarmManager.setRepeating(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                intervalMillis,
+                pendingIntent
+            )
         }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            medication.id,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        alarmManager.setRepeating(
-            AlarmManager.RTC_WAKEUP,
-            triggerAtMillis,
-            intervalMillis,
-            pendingIntent
-        )
     }
 
     fun snoozeAlarm(medicationId: Int, name: String, dosage: String, delayMinutes: Int = 10) {
@@ -70,72 +75,86 @@ class AlarmScheduler(private val context: Context) {
 
     fun cancelAlarm(medicationId: Int) {
         if (medicationId <= 0) return
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
+
+        // Legacy single-slot PendingIntent cleanup
+        val legacyIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_ALARM_TRIGGER
             data = Uri.parse("medhelper://medication/$medicationId")
         }
-        val pendingIntent = PendingIntent.getBroadcast(
+        PendingIntent.getBroadcast(
             context,
             medicationId,
-            intent,
+            legacyIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.cancel(pendingIntent)
+        ).let { alarmManager.cancel(it) }
+
+        // Multi-timestamp slot PendingIntent cleanup (up to 4 slots per med)
+        for (slotIndex in 0..3) {
+            val slotIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_ALARM_TRIGGER
+                data = Uri.parse("medhelper://medication/$medicationId/$slotIndex")
+            }
+            PendingIntent.getBroadcast(
+                context,
+                slotRequestCode(medicationId, slotIndex),
+                slotIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ).let { alarmManager.cancel(it) }
+        }
 
         val snoozeIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_ALARM_TRIGGER
             data = Uri.parse("medhelper://snooze/$medicationId")
         }
-        val snoozePending = PendingIntent.getBroadcast(
+        PendingIntent.getBroadcast(
             context,
             8000 + medicationId,
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.cancel(snoozePending)
+        ).let { alarmManager.cancel(it) }
     }
 
-    private fun parseSchedule(schedule: String): Pair<Long, Long> {
+    private fun slotRequestCode(medicationId: Int, slotIndex: Int): Int =
+        medicationId * 10 + slotIndex
+
+    private fun parseScheduleEntries(schedule: String): List<Pair<Long, Long>> {
         val normalized = schedule.trim().lowercase()
         val now = Calendar.getInstance()
+        val times = ScheduleHelper.extractAllTimes(schedule)
+        val dosesPerDay = ScheduleHelper.targetDosesPerDay(normalized)
+
+        // When multiple explicit timestamps are provided, schedule each daily repeating alarm
+        if (times.size >= 2) {
+            val interval = if (normalized.contains("weekly")) AlarmManager.INTERVAL_DAY * 7L else AlarmManager.INTERVAL_DAY
+            return times.map { (hour24, minute) ->
+                val cal = Calendar.getInstance().apply {
+                    timeInMillis = System.currentTimeMillis()
+                    set(Calendar.HOUR_OF_DAY, hour24)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (before(now)) add(Calendar.DAY_OF_MONTH, 1)
+                }
+                cal.timeInMillis to interval
+            }
+        }
 
         val intervalMillis = when {
-            normalized.contains("every 8 hour") -> 8L * AlarmManager.INTERVAL_HOUR
-            normalized.contains("twice") -> AlarmManager.INTERVAL_HALF_DAY
             normalized.contains("weekly") -> AlarmManager.INTERVAL_DAY * 7L
+            dosesPerDay >= 3 -> 8L * AlarmManager.INTERVAL_HOUR
+            dosesPerDay == 2 -> AlarmManager.INTERVAL_HALF_DAY
             else -> AlarmManager.INTERVAL_DAY
         }
 
-        val timeMatcher = Pattern.compile("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?").matcher(normalized)
-        val calendar = Calendar.getInstance().apply {
+        val (hour24, minute) = times.firstOrNull() ?: (8 to 0)
+        val cal = Calendar.getInstance().apply {
             timeInMillis = System.currentTimeMillis()
+            set(Calendar.HOUR_OF_DAY, hour24)
+            set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
+            if (before(now)) add(Calendar.DAY_OF_MONTH, 1)
         }
-
-        if (timeMatcher.find()) {
-            val rawHour = timeMatcher.group(1)?.toIntOrNull() ?: 8
-            val minute = timeMatcher.group(2)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
-            val amPm = timeMatcher.group(3)
-
-            val hour24 = when (amPm) {
-                "am" -> if (rawHour == 12) 0 else rawHour.coerceIn(0, 23)
-                "pm" -> if (rawHour == 12) 12 else (rawHour + 12).coerceIn(0, 23)
-                else -> rawHour.coerceIn(0, 23)
-            }
-            calendar.set(Calendar.HOUR_OF_DAY, hour24)
-            calendar.set(Calendar.MINUTE, minute)
-            if (calendar.before(now)) {
-                calendar.add(Calendar.DAY_OF_MONTH, 1)
-            }
-        } else {
-            calendar.set(Calendar.HOUR_OF_DAY, 8)
-            calendar.set(Calendar.MINUTE, 0)
-            if (calendar.before(now)) {
-                calendar.timeInMillis += intervalMillis
-            }
-        }
-
-        return calendar.timeInMillis to intervalMillis
+        return listOf(cal.timeInMillis to intervalMillis)
     }
 }

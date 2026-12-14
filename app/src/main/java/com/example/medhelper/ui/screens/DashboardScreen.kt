@@ -13,12 +13,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,14 +37,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -48,6 +49,8 @@ import androidx.navigation.NavController
 import com.example.medhelper.data.local.FamilyMember
 import com.example.medhelper.data.local.Medication
 import com.example.medhelper.ui.components.AdherenceHeroCard
+import com.example.medhelper.ui.components.CelestialThemeButton
+import com.example.medhelper.ui.components.DoseScheduleConfigurator
 import com.example.medhelper.ui.components.EmptyStateCard
 import com.example.medhelper.ui.components.LocalMotionConfig
 import com.example.medhelper.ui.components.M3DecelerateEasing
@@ -55,14 +58,12 @@ import com.example.medhelper.ui.components.MedHelperTopBar
 import com.example.medhelper.ui.components.SkeletonCardPlaceholder
 import com.example.medhelper.ui.components.StatusChip
 import com.example.medhelper.ui.components.StockProgressBar
+import com.example.medhelper.util.ScheduleHelper
 import com.example.medhelper.viewmodels.AuthViewModel
 import com.example.medhelper.viewmodels.FamilyViewModel
 import com.example.medhelper.viewmodels.MedicationViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +78,7 @@ fun DashboardScreen(
     val context = LocalContext.current
     val motion = LocalMotionConfig.current
     val medications by medicationViewModel.medications.collectAsState()
+    val doseLogs by medicationViewModel.doseLogs.collectAsState()
     val familyMembers by familyViewModel.familyMembers.collectAsState()
     val dosesTakenToday by medicationViewModel.dosesTakenToday.collectAsState()
     val lowStockThreshold by medicationViewModel.lowStockThreshold.collectAsState()
@@ -140,8 +142,19 @@ fun DashboardScreen(
         }
     }
 
+    val startOfToday = remember(doseLogs.size) { ScheduleHelper.startOfTodayMillis() }
+    val totalDailyDosesGoal = remember(medications) {
+        medications.sumOf { ScheduleHelper.targetDosesPerDay(it.schedule) }.coerceAtLeast(medications.size)
+    }
+
     val lowStockMeds = remember(medications, lowStockThreshold) {
         medications.filter { it.stockCount <= lowStockThreshold }
+    }
+
+    val activeProfileLabel = when (filterMode) {
+        "me" -> "Me"
+        "member" -> familyMembers.find { it.id == selectedFilterId }?.name ?: "Member"
+        else -> "All Profiles"
     }
 
     Scaffold(
@@ -150,132 +163,71 @@ fun DashboardScreen(
         topBar = {
             MedHelperTopBar(
                 title = "Med Help",
-                subtitle = "Daily reminders & adherence",
+                subtitle = "$activeProfileLabel • ${filteredMedications.size} Med${if (filteredMedications.size == 1) "" else "s"}",
+                showBrandEmblem = true,
                 onMenuClick = { scope.launch { drawerState.open() } },
                 extraActions = {
-                    val toggleDesc = if (isDark) "Switch to Light Mode" else "Switch to Dark Mode"
-                    val iconTint = MaterialTheme.colorScheme.onSurface
-                    val bgTint = MaterialTheme.colorScheme.background
-                    IconButton(
-                        onClick = { authViewModel.setDarkTheme(!isDark) },
-                        modifier = Modifier.semantics { contentDescription = toggleDesc }
+                    Surface(
+                        onClick = { navController.navigate("low_stock_reminder") },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(40.dp)
                     ) {
-                        Canvas(modifier = Modifier.size(22.dp)) {
-                            if (isDark) {
-                                val r = size.minDimension * 0.23f
-                                drawCircle(
-                                    color = iconTint,
-                                    radius = r,
-                                    style = Stroke(width = 2.dp.toPx())
-                                )
-                                val inner = size.minDimension * 0.34f
-                                val outer = size.minDimension * 0.48f
-                                for (i in 0 until 8) {
-                                    val angle = (i * 45.0) * (PI / 180.0)
-                                    val sx = center.x + (inner * cos(angle)).toFloat()
-                                    val sy = center.y + (inner * sin(angle)).toFloat()
-                                    val ex = center.x + (outer * cos(angle)).toFloat()
-                                    val ey = center.y + (outer * sin(angle)).toFloat()
-                                    drawLine(
-                                        color = iconTint,
-                                        start = Offset(sx, sy),
-                                        end = Offset(ex, ey),
-                                        strokeWidth = 2.dp.toPx(),
-                                        cap = StrokeCap.Round
-                                    )
-                                }
-                            } else {
-                                val r = size.minDimension * 0.42f
-                                drawCircle(color = iconTint, radius = r)
-                                drawCircle(
-                                    color = bgTint,
-                                    radius = r * 0.82f,
-                                    center = Offset(center.x + r * 0.42f, center.y - r * 0.28f)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Low Stock & Refill Alerts",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            if (lowStockMeds.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 7.dp, end = 7.dp)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.tertiary)
                                 )
                             }
                         }
                     }
+
+                    CelestialThemeButton(
+                        isDark = isDark,
+                        onToggle = { authViewModel.setDarkTheme(!isDark) }
+                    )
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = { navController.navigate("add_medication") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Medication")
-            }
+                shape = RoundedCornerShape(18.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Add Med", fontWeight = FontWeight.ExtraBold) }
+            )
         }
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 AdherenceHeroCard(
                     takenCount = dosesTakenToday,
-                    totalCount = medications.size
+                    totalCount = totalDailyDosesGoal,
+                    lowStockCount = lowStockMeds.size,
+                    nextAlarmLabel = filteredMedications.firstOrNull()?.schedule,
+                    onLowStockClick = { navController.navigate("low_stock_reminder") },
+                    onCatalogClick = { navController.navigate("generic_finder") }
                 )
-            }
-
-            if (medications.isNotEmpty()) {
-                item {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search medications or schedule...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            item {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        selected = filterMode == "all",
-                        onClick = {
-                            filterMode = "all"
-                            selectedFilterId = null
-                        },
-                        label = { Text("All Profiles") }
-                    )
-                    FilterChip(
-                        selected = filterMode == "me",
-                        onClick = {
-                            filterMode = "me"
-                            selectedFilterId = null
-                        },
-                        label = { Text("Me") }
-                    )
-                    familyMembers.forEach { member ->
-                        FilterChip(
-                            selected = filterMode == "member" && selectedFilterId == member.id,
-                            onClick = {
-                                filterMode = "member"
-                                selectedFilterId = member.id
-                            },
-                            label = { Text("${member.name} (${member.relationship})") }
-                        )
-                    }
-                }
             }
 
             if (lowStockMeds.isNotEmpty()) {
@@ -287,6 +239,71 @@ fun DashboardScreen(
                 }
             }
 
+            if (medications.isNotEmpty()) {
+                item {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search medications or schedule...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = filterMode == "all",
+                        onClick = {
+                            filterMode = "all"
+                            selectedFilterId = null
+                        },
+                        shape = RoundedCornerShape(50),
+                        label = { Text("All", fontWeight = FontWeight.Bold) }
+                    )
+                    FilterChip(
+                        selected = filterMode == "me",
+                        onClick = {
+                            filterMode = "me"
+                            selectedFilterId = null
+                        },
+                        shape = RoundedCornerShape(50),
+                        label = { Text("Self", fontWeight = FontWeight.Bold) }
+                    )
+                    familyMembers.forEach { member ->
+                        FilterChip(
+                            selected = filterMode == "member" && selectedFilterId == member.id,
+                            onClick = {
+                                filterMode = "member"
+                                selectedFilterId = member.id
+                            },
+                            shape = RoundedCornerShape(50),
+                            label = { Text(member.name, fontWeight = FontWeight.Bold) }
+                        )
+                    }
+                }
+            }
+
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -294,12 +311,13 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Upcoming Reminders",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        text = "ACTIVE SCHEDULE",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     TextButton(onClick = { navController.navigate("log_history") }) {
-                        Text("View History →")
+                        Text("Dose History →", fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -320,6 +338,17 @@ fun DashboardScreen(
             } else {
                 items(filteredMedications, key = { it.id }) { medication ->
                     val assignee = familyMembers.find { it.id == medication.familyMemberId }?.name ?: "Me"
+                    val dailyTarget = remember(medication.schedule) {
+                        ScheduleHelper.targetDosesPerDay(medication.schedule)
+                    }
+                    val takenTodayCount = remember(doseLogs, medication.name, assignee, startOfToday) {
+                        doseLogs.count { log ->
+                            log.status == "Taken" &&
+                                log.timestampMillis >= startOfToday &&
+                                log.medicationName.equals(medication.name, ignoreCase = true) &&
+                                log.assigneeName.equals(assignee, ignoreCase = true)
+                        }
+                    }
                     AnimatedVisibility(
                         visible = true,
                         enter = if (motion.reducedMotion) fadeIn(tween(160))
@@ -330,17 +359,26 @@ fun DashboardScreen(
                             assigneeLabel = assignee,
                             lowStockThreshold = lowStockThreshold,
                             refillAmount = defaultRefillAmount,
+                            takenTodayCount = takenTodayCount,
+                            dailyTargetCount = dailyTarget,
                             onCardClick = { editingMedication = medication },
                             onTakeDose = {
                                 medicationViewModel.takeDose(medication, assignee)
+                                val nextCount = (takenTodayCount + 1).coerceAtMost(dailyTarget)
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Logged ${medication.name} as taken")
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        message = if (nextCount >= dailyTarget) "Completed ${medication.name} for today ($nextCount/$dailyTarget)"
+                                        else "Logged ${medication.name} ($nextCount/$dailyTarget today)",
+                                        duration = SnackbarDuration.Short
+                                    )
                                 }
                             },
                             onSkipDose = {
                                 medicationViewModel.skipDose(medication, assignee)
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Skipped ${medication.name}")
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar("Skipped ${medication.name}", duration = SnackbarDuration.Short)
                                 }
                             },
                             onRefill = {
@@ -401,6 +439,7 @@ private fun EditMedicationSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -426,13 +465,10 @@ private fun EditMedicationSheet(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
-                value = schedule,
-                onValueChange = { schedule = it },
-                label = { Text("Schedule & Alarm Time") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+            DoseScheduleConfigurator(
+                schedule = schedule,
+                onScheduleChange = { schedule = it },
+                resetKey = medication.id
             )
             OutlinedTextField(
                 value = stockText,
@@ -517,30 +553,54 @@ private fun LowStockBannerCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f))
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${lowStockMeds.size} Medication${if (lowStockMeds.size > 1) "s" else ""} Running Low",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "${lowStockMeds.size} medication${if (lowStockMeds.size > 1) "s" else ""} need refill soon",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 Text(
-                    text = lowStockMeds.joinToString(" • ") { "${it.name} (${it.stockCount} left)" },
+                    text = lowStockMeds.joinToString(", ") { "${it.name} (${it.stockCount} left)" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.9f)
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.tertiary,
+                contentColor = MaterialTheme.colorScheme.onTertiary,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = "Refill",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
             }
         }
@@ -553,12 +613,24 @@ fun MedicationItem(
     assigneeLabel: String = "Me",
     lowStockThreshold: Int = 5,
     refillAmount: Int = 10,
+    takenTodayCount: Int = 0,
+    dailyTargetCount: Int = 1,
     onCardClick: () -> Unit,
     onTakeDose: () -> Unit,
     onSkipDose: () -> Unit,
     onRefill: () -> Unit,
     onDeleteClick: (Medication) -> Unit
 ) {
+    val isLow = medication.stockCount <= lowStockThreshold
+    val isDoneToday = takenTodayCount >= dailyTargetCount
+    val canLogDose = medication.stockCount > 0 && !isDoneToday
+    val stripeColor = when {
+        medication.stockCount <= 2 -> MaterialTheme.colorScheme.error
+        isLow -> MaterialTheme.colorScheme.tertiary
+        isDoneToday -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.primary
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -569,109 +641,154 @@ fun MedicationItem(
                     stiffness = Spring.StiffnessLow
                 )
             ),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(stripeColor)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(14.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Notifications,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(22.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = medication.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            StatusChip(
+                                text = if (assigneeLabel == "Me") "Self" else assigneeLabel,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            if (isLow) {
+                                StatusChip(
+                                    text = "Low stock",
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                            if (takenTodayCount > 0) {
+                                StatusChip(
+                                    text = if (dailyTargetCount > 1) "$takenTodayCount/$dailyTargetCount today" else "Taken",
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "${medication.dosage} • ${medication.schedule}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Surface(
+                        onClick = { onDeleteClick(medication) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Delete Medication",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                StockProgressBar(
+                    stockCount = medication.stockCount,
+                    lowStockThreshold = lowStockThreshold
                 )
 
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = medication.name,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        StatusChip(
-                            text = assigneeLabel,
-                            containerColor = if (assigneeLabel == "Me")
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = if (assigneeLabel == "Me")
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            else
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${medication.dosage} • ${medication.schedule}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Surface(
-                    onClick = { onDeleteClick(medication) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier.size(34.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    OutlinedButton(
+                        onClick = onSkipDose,
+                        enabled = canLogDose,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("Skip", maxLines = 1, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    if (isLow) {
+                        FilledTonalButton(
+                            onClick = onRefill,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("+$refillAmount", color = MaterialTheme.colorScheme.primary, maxLines = 1, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                    val takeLabel = when {
+                        medication.stockCount <= 0 -> "Out of Stock"
+                        isDoneToday -> "Taken Today"
+                        takenTodayCount > 0 -> "Take Again"
+                        else -> "Log Taken"
+                    }
+                    Button(
+                        onClick = onTakeDose,
+                        enabled = canLogDose,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = if (isDoneToday) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            disabledContentColor = if (isDoneToday) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Delete Medication",
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            StockProgressBar(stockCount = medication.stockCount)
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onTakeDose,
-                    enabled = medication.stockCount > 0,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(if (medication.stockCount > 0) "Take Dose" else "Out of Stock", maxLines = 1)
-                }
-                FilledTonalButton(
-                    onClick = onSkipDose,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Skip", maxLines = 1)
-                }
-                if (medication.stockCount <= lowStockThreshold) {
-                    FilledTonalButton(
-                        onClick = onRefill,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("+$refillAmount", color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = takeLabel,
+                            maxLines = 1,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
                 }
             }

@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -45,9 +46,11 @@ import com.example.medhelper.ui.components.EmptyStateCard
 import com.example.medhelper.ui.components.MedHelperTopBar
 import com.example.medhelper.ui.components.SkeletonCardPlaceholder
 import com.example.medhelper.ui.components.StatusChip
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -537,7 +540,11 @@ private fun buildLeafletHtml(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NearbyPharmaciesScreen(navController: NavController) {
+fun NearbyPharmaciesScreen(
+    navController: NavController,
+    drawerState: DrawerState? = null,
+    scope: CoroutineScope? = null
+) {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(hasLocationPermission(context)) }
     var userLocation by remember { mutableStateOf<Location?>(null) }
@@ -635,10 +642,14 @@ fun NearbyPharmaciesScreen(navController: NavController) {
             MedHelperTopBar(
                 title = "Nearby Pharmacies",
                 subtitle = "OpenStreetMap + External GPS Maps",
-                showBack = true,
+                showBack = drawerState == null,
+                showBrandEmblem = drawerState != null,
                 onBackClick = { navController.popBackStack() },
+                onMenuClick = if (drawerState != null && scope != null) {
+                    { scope.launch { drawerState.open() } }
+                } else null,
                 extraActions = {
-                    IconButton(
+                    Surface(
                         onClick = {
                             if (hasPermission) refreshTrigger += 1
                             else permissionLauncher.launch(
@@ -647,9 +658,20 @@ fun NearbyPharmaciesScreen(navController: NavController) {
                                     Manifest.permission.ACCESS_COARSE_LOCATION
                                 )
                             )
-                        }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(40.dp)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh Location & Map")
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Refresh Location & Map",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                 }
             )
@@ -659,7 +681,7 @@ fun NearbyPharmaciesScreen(navController: NavController) {
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -773,13 +795,15 @@ fun NearbyPharmaciesScreen(navController: NavController) {
                     FilterChip(
                         selected = only247,
                         onClick = { only247 = !only247 },
-                        label = { Text("24/7 Only") }
+                        shape = RoundedCornerShape(50),
+                        label = { Text("Open 24/7", fontWeight = FontWeight.Bold) }
                     )
                     listOf(1500 to "1.5 km", 3000 to "3 km", 5000 to "5 km").forEach { (meters, label) ->
                         FilterChip(
                             selected = radiusMeters == meters,
                             onClick = { radiusMeters = meters },
-                            label = { Text(label) }
+                            shape = RoundedCornerShape(50),
+                            label = { Text(label, fontWeight = FontWeight.Bold) }
                         )
                     }
                 }

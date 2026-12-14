@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.medhelper.ui.components.EmptyStateCard
+import com.example.medhelper.ui.components.GlidingSubTabRow
 import com.example.medhelper.ui.components.LocalMotionConfig
 import com.example.medhelper.ui.components.MedHelperTopBar
 import com.example.medhelper.ui.components.StatusChip
@@ -59,7 +60,8 @@ fun DoctorsScreen(
         topBar = {
             MedHelperTopBar(
                 title = "Doctors & Visits",
-                subtitle = "Swipe tabs or tap to switch",
+                subtitle = "Specialists & follow-ups",
+                showBrandEmblem = true,
                 onMenuClick = { scope.launch { drawerState.open() } }
             )
         },
@@ -75,9 +77,9 @@ fun DoctorsScreen(
                 },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(if (isAppointmentsTab) "Book" else "Doctor") }
+                text = { Text(if (isAppointmentsTab) "Book Visit" else "Add Doctor", fontWeight = FontWeight.ExtraBold) }
             )
         }
     ) { paddingValues ->
@@ -86,24 +88,18 @@ fun DoctorsScreen(
                 .padding(paddingValues)
                 .fillMaxSize()
         ) {
-            // Pattern 3: Lateral Navigation Tabs + HorizontalPager
-            TabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = MaterialTheme.colorScheme.background
-            ) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            scope.launch {
-                                if (motion.reducedMotion) pagerState.scrollToPage(index)
-                                else pagerState.animateScrollToPage(index)
-                            }
-                        },
-                        text = { Text(title, fontWeight = FontWeight.SemiBold) }
-                    )
-                }
-            }
+            // Preview Gliding Segmented Pill Tab Switcher + HorizontalPager
+            GlidingSubTabRow(
+                tabs = tabs,
+                selectedIndex = pagerState.currentPage,
+                onTabSelected = { index ->
+                    scope.launch {
+                        if (motion.reducedMotion) pagerState.scrollToPage(index)
+                        else pagerState.animateScrollToPage(index)
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
 
             HorizontalPager(
                 state = pagerState,

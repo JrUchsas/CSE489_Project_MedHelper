@@ -149,10 +149,15 @@ fun GenericFinderScreen(navController: NavController) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { }),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 6.dp)
+                    .padding(top = 12.dp, bottom = 6.dp)
             )
 
             val trimmed = query.trim()
@@ -173,7 +178,8 @@ fun GenericFinderScreen(navController: NavController) {
                         FilterChip(
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
-                            label = { Text(countLabel) }
+                            shape = RoundedCornerShape(50),
+                            label = { Text(countLabel, fontWeight = FontWeight.Bold) }
                         )
                     }
                 }

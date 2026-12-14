@@ -48,6 +48,9 @@ class AuthViewModel @Inject constructor(
     private val _slowMoMotion = MutableStateFlow(false)
     val slowMoMotion: StateFlow<Boolean> = _slowMoMotion
 
+    private val _largeTextEnabled = MutableStateFlow(false)
+    val largeTextEnabled: StateFlow<Boolean> = _largeTextEnabled
+
     private val _userProfile = MutableStateFlow<UserProfileDto?>(null)
     val userProfile: StateFlow<UserProfileDto?> = _userProfile
 
@@ -70,6 +73,11 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.slowMoMotion.collect { sm ->
                 _slowMoMotion.value = sm
+            }
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.largeTextEnabled.collect { lt ->
+                _largeTextEnabled.value = lt
             }
         }
     }
@@ -103,6 +111,12 @@ class AuthViewModel @Inject constructor(
     fun setSlowMoMotion(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setSlowMoMotion(enabled)
+        }
+    }
+
+    fun setLargeTextEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setLargeTextEnabled(enabled)
         }
     }
 

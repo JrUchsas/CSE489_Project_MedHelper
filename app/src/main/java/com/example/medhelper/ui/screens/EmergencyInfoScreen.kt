@@ -61,9 +61,51 @@ fun EmergencyInfoScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Live Lock-Screen Card preview matching preview UI
+            Surface(
+                color = Color(0xFF1B1316),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.dp, Color(0x55FB7185)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "MED HELP • LOCK-SCREEN CARD",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFDA4AF),
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        StatusChip(
+                            text = if (lockScreenEnabled) "PINNED" else "PAUSED",
+                            containerColor = Color(0xFF881337),
+                            contentColor = Color(0xFFFFE4E6)
+                        )
+                    }
+                    Text(
+                        text = "Blood: ${bloodGroup.ifBlank { "—" }} • Allergies: ${allergies.ifBlank { "None listed" }}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Conditions: ${conditions.ifBlank { "None" }} • ICE: ${listOf(contactName, contactPhone).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Not set" }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFE2E8F0)
+                    )
+                }
+            }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {

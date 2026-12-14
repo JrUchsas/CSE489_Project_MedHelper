@@ -40,6 +40,7 @@ import com.example.medhelper.R
 import com.example.medhelper.ui.components.LocalMotionConfig
 import com.example.medhelper.ui.components.M3DecelerateEasing
 import com.example.medhelper.ui.components.M3StandardEasing
+import com.example.medhelper.ui.components.MPlusBrandBadge
 import com.example.medhelper.viewmodels.AuthViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,9 +87,10 @@ fun LoginScreen(
     val fillProgress = remember { Animatable(0f) }
     val loginLayerAlpha = remember { Animatable(1f) }
 
-    val signInPurple = Color(0xFF6750A4)
-    val navbarPurple200 = Color(0xFFBB86FC)
-    val navbarHeight = 80.dp
+    val signInTeal = MaterialTheme.colorScheme.primary
+    val signInContentColor = MaterialTheme.colorScheme.onPrimary
+    val navbarSurfaceTarget = MaterialTheme.colorScheme.surface
+    val navbarHeight = 76.dp
 
     LaunchedEffect(Unit) {
         authViewModel.clearError()
@@ -180,7 +182,7 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .height(navbarHeight)
                     .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .background(navbarPurple200)
+                    .background(navbarSurfaceTarget)
             )
         }
 
@@ -198,25 +200,16 @@ fun LoginScreen(
                 enter = if (motion.reducedMotion) fadeIn(tween(180)) else fadeIn(tween(motion.scaleMs(240))) + slideInVertically { -24 }
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Med Help Logo",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Text(
-                            text = "Med Help",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    MPlusBrandBadge(sizeDp = 52)
+                    Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Smart family medication & care companion",
+                        text = "Sign in to Med Help",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Family schedules, offline DGDA catalog, and lock-screen medical ID synced securely.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -292,10 +285,10 @@ fun LoginScreen(
                                     authViewModel.login(loginIdentifier, password)
                                 },
                                 enabled = !isLoading && !morphActive,
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = signInPurple,
-                                    contentColor = Color.White
+                                    containerColor = signInTeal,
+                                    contentColor = signInContentColor
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -311,12 +304,12 @@ fun LoginScreen(
                             ) {
                                 if (isLoading) {
                                     CircularProgressIndicator(
-                                        color = Color.White,
+                                        color = signInContentColor,
                                         modifier = Modifier.size(22.dp),
                                         strokeWidth = 2.5.dp
                                     )
                                 } else {
-                                    Text("Sign in", style = MaterialTheme.typography.titleMedium)
+                                    Text("Sign in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -378,12 +371,12 @@ fun LoginScreen(
             val topRadius = if (fillProgress.value > 0f) {
                 dpLerp(999.dp, 20.dp, fillProgress.value)
             } else {
-                dpLerp(24.dp, 999.dp, shrinkProgress.value)
+                dpLerp(16.dp, 999.dp, shrinkProgress.value)
             }
             val bottomRadius = if (fillProgress.value > 0f) {
                 dpLerp(999.dp, 0.dp, fillProgress.value)
             } else {
-                dpLerp(24.dp, 999.dp, shrinkProgress.value)
+                dpLerp(16.dp, 999.dp, shrinkProgress.value)
             }
 
             val navHeightPx = with(density) { navbarHeight.toPx() }
@@ -400,7 +393,7 @@ fun LoginScreen(
             val offsetX = (currentCenterX - currentWPx / 2f).roundToInt()
             val offsetY = (currentCenterY - currentHPx / 2f).roundToInt()
 
-            val currentColor = colorLerp(signInPurple, navbarPurple200, fillProgress.value)
+            val currentColor = colorLerp(signInTeal, navbarSurfaceTarget, fillProgress.value)
 
             Box(
                 modifier = Modifier
@@ -422,7 +415,7 @@ fun LoginScreen(
                     Text(
                         text = "Sign in",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White.copy(alpha = labelAlpha.value)
+                        color = signInContentColor.copy(alpha = labelAlpha.value)
                     )
                 }
             }

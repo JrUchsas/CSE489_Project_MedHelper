@@ -1,8 +1,10 @@
 package com.example.medhelper
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,9 +14,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Favorite
@@ -33,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
@@ -53,6 +63,7 @@ import com.example.medhelper.ui.components.LocalMotionConfig
 import com.example.medhelper.ui.components.M3AccelerateEasing
 import com.example.medhelper.ui.components.M3DecelerateEasing
 import com.example.medhelper.ui.components.M3StandardEasing
+import com.example.medhelper.ui.components.MPlusBrandBadge
 import com.example.medhelper.ui.components.MedHelperBottomBar
 import com.example.medhelper.ui.components.MotionConfig
 import com.example.medhelper.ui.screens.AddMedicationScreen
@@ -93,7 +104,33 @@ fun MedHelperAppContent(authViewModel: AuthViewModel = hiltViewModel()) {
     val darkPref by authViewModel.isDarkTheme.collectAsState()
     val reducedPref by authViewModel.reducedMotion.collectAsState()
     val slowMoPref by authViewModel.slowMoMotion.collectAsState()
+    val largeTextPref by authViewModel.largeTextEnabled.collectAsState()
+    val baseDensity = LocalDensity.current
+    val scaledDensity = remember(baseDensity, largeTextPref) {
+        Density(
+            density = baseDensity.density,
+            fontScale = if (largeTextPref) (baseDensity.fontScale * 1.15f).coerceAtMost(1.45f)
+            else baseDensity.fontScale
+        )
+    }
     val useDarkTheme = darkPref ?: isSystemInDarkTheme()
+
+    DisposableEffect(useDarkTheme) {
+        val activity = context as? ComponentActivity
+        activity?.enableEdgeToEdge(
+            statusBarStyle = if (useDarkTheme) {
+                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+            },
+            navigationBarStyle = if (useDarkTheme) {
+                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+            }
+        )
+        onDispose {}
+    }
 
     val systemReduced = remember {
         try {
@@ -112,7 +149,10 @@ fun MedHelperAppContent(authViewModel: AuthViewModel = hiltViewModel()) {
         slowMo = slowMoPref
     )
 
-    CompositionLocalProvider(LocalMotionConfig provides motionConfig) {
+    CompositionLocalProvider(
+        LocalMotionConfig provides motionConfig,
+        LocalDensity provides scaledDensity
+    ) {
         MedHelperTheme(darkTheme = useDarkTheme) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
@@ -152,18 +192,38 @@ fun MedHelperApp(authViewModel: AuthViewModel) {
         drawerState = drawerState,
         gesturesEnabled = gesturesEnabled,
         drawerContent = {
-            ModalDrawerSheet {
-                Text(
-                    text = "Med Help",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
-                )
-                HorizontalDivider()
+            ModalDrawerSheet(
+                drawerContainerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                ) {
+                    MPlusBrandBadge(sizeDp = 40)
+                    androidx.compose.foundation.layout.Column {
+                        Text(
+                            text = "Med Help",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Family Care & BD Catalog",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
+                Spacer(modifier = Modifier.height(8.dp))
                 NavigationDrawerItem(
                     icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
                     label = { Text("Profile") },
                     selected = currentRoute == "profile",
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                     onClick = {
                         scope.launch { drawerState.close() }
                         navController.navigate("profile") {
@@ -175,6 +235,8 @@ fun MedHelperApp(authViewModel: AuthViewModel) {
                     icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
                     label = { Text("Settings") },
                     selected = currentRoute == "settings",
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                     onClick = {
                         scope.launch { drawerState.close() }
                         navController.navigate("settings") {
@@ -186,6 +248,8 @@ fun MedHelperApp(authViewModel: AuthViewModel) {
                     icon = { Icon(Icons.Default.Favorite, contentDescription = "Emergency Info") },
                     label = { Text("Emergency Info") },
                     selected = currentRoute == "emergency_info",
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                     onClick = {
                         scope.launch { drawerState.close() }
                         navController.navigate("emergency_info") {
@@ -193,7 +257,10 @@ fun MedHelperApp(authViewModel: AuthViewModel) {
                         }
                     }
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
                 NavigationDrawerItem(
                     icon = {
                         Icon(
@@ -204,6 +271,8 @@ fun MedHelperApp(authViewModel: AuthViewModel) {
                     },
                     label = { Text("Logout", color = MaterialTheme.colorScheme.error) },
                     selected = false,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                     onClick = {
                         scope.launch { drawerState.close() }
                         authViewModel.logout()
