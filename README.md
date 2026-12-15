@@ -113,6 +113,12 @@ The database schema outlines the core entities modeled across the application:
 
 ## Getting Started
 
+### Download Pre-Built APK (Free via GitHub Releases)
+Every push to `main` (or `v*` tag) triggers [.github/workflows/android-release.yml](.github/workflows/android-release.yml) to build and publish `MedHelper.apk` automatically:
+
+* **Latest APK:** `https://github.com/JrUchsas/CSE489_Project_MedHelper/releases/latest/download/MedHelper.apk`
+* **Optional Release Signing Secrets:** Add `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` in GitHub Repository **Settings → Secrets and variables → Actions** to publish signed release builds (`assembleRelease`); without those secrets, the workflow publishes an installable debug build (`assembleDebug`).
+
 ### 1. Build & Run the Android App
 Prerequisites: JDK 17, Android SDK (`compileSdk 36`), and a connected Android device or emulator (`minSdk 24`).
 
@@ -158,6 +164,8 @@ npm start
 
 ```text
 .
+├── .github/
+│   └── workflows/           # Automated Android APK build & GitHub Release CI
 ├── app/                     # Kotlin + Jetpack Compose Android application
 │   └── src/main/assets/     # Bundled bd_catalog.json.gz & local Leaflet map assets
 ├── backend/                 # Express + Mongoose REST API (Vercel-ready)
